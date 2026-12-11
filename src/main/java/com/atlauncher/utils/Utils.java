@@ -147,13 +147,13 @@ public class Utils {
     public static File getOSStorageDir() {
         switch (OS.getOS()) {
             case WINDOWS:
-                return new File(System.getenv("APPDATA"), "/." + Constants.LAUNCHER_NAME.toLowerCase(Locale.ENGLISH));
+                return new File(System.getenv("APPDATA"), "/." + Constants.LAUNCHER_ID.toLowerCase(Locale.ENGLISH));
             case OSX:
                 return new File(System.getProperty("user.home"),
-                    "/Library/Application Support/." + Constants.LAUNCHER_NAME.toLowerCase(Locale.ENGLISH));
+                    "/Library/Application Support/." + Constants.LAUNCHER_ID.toLowerCase(Locale.ENGLISH));
             default:
                 return new File(System.getProperty("user.home"),
-                    "/." + Constants.LAUNCHER_NAME.toLowerCase(Locale.ENGLISH));
+                    "/." + Constants.LAUNCHER_ID.toLowerCase(Locale.ENGLISH));
         }
     }
 
@@ -1059,7 +1059,7 @@ public class Utils {
         int count = 0;
         for (int x = 0; x < image.getWidth(); x++) {
             for (int y = 0; y < image.getHeight(); y++) {
-                if (image.getRGB(x, y) == -1) {
+                if ((image.getRGB(x, y) >>> 24) != 0) {
                     count++;
                 }
             }

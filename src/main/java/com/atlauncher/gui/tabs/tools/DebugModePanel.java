@@ -32,7 +32,7 @@ public class DebugModePanel extends AbstractToolPanel {
         super(GetText.tr("Debug Mode"));
 
         JLabel INFO_LABEL = new JLabel(new HTMLBuilder().center().split(70).text(GetText.tr(
-                "Use this to relaunch ATLauncher in debug mode. This can be used to get more debug logs in order to help diagnose issues with ATLauncher."))
+                "Use this to relaunch MC OS in debug mode. This can be used to get more debug logs in order to help diagnose issues with MC OS."))
                 .build());
         MIDDLE_PANEL.add(INFO_LABEL);
         BOTTOM_PANEL.add(LAUNCH_BUTTON);

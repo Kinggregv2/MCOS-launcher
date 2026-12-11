@@ -71,8 +71,8 @@ public final class FileSystem {
     public static final Path TEMP = BASE_DIR.resolve("temp");
     public static final Path FAILED_DOWNLOADS = BASE_DIR.resolve("faileddownloads");
 
-    public static final Path LAUNCHER_CONFIG = CONFIGS.resolve(Constants.LAUNCHER_NAME + ".conf");
-    public static final Path SETTINGS = CONFIGS.resolve(Constants.LAUNCHER_NAME + ".json");
+    public static final Path LAUNCHER_CONFIG = CONFIGS.resolve(Constants.LAUNCHER_ID + ".conf");
+    public static final Path SETTINGS = CONFIGS.resolve(Constants.LAUNCHER_ID + ".json");
     public static final Path ACCOUNTS = CONFIGS.resolve("accounts.json");
 
     /**
@@ -277,7 +277,7 @@ public final class FileSystem {
                         .getParent();
             } catch (URISyntaxException e) {
                 e.printStackTrace();
-                return Paths.get(System.getProperty("user.dir"), Constants.LAUNCHER_NAME);
+                return Paths.get(System.getProperty("user.dir"), Constants.LAUNCHER_ID);
             }
         } else {
             return Paths.get(System.getProperty("user.dir"));

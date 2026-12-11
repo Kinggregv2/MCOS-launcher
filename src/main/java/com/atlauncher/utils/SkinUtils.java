@@ -29,116 +29,139 @@ import javax.swing.ImageIcon;
 import com.atlauncher.managers.LogManager;
 
 public class SkinUtils {
+    private static final String DEFAULT_SKIN = "/assets/image/skins/default.png";
+
     public static ImageIcon getDefaultHead() {
-        return getHead(Utils.getImage("/assets/image/skins/default.png"));
+        return getHead(Utils.getImage(DEFAULT_SKIN));
     }
 
     public static ImageIcon getHead(BufferedImage image) {
-        BufferedImage main = image.getSubimage(8, 8, 8, 8);
-        BufferedImage helmet = image.getSubimage(40, 8, 8, 8);
+        image = normalise(image);
+        boolean isNewImage = image.getHeight() == 64;
+
         BufferedImage head = new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB);
-
         Graphics g = head.getGraphics();
-        g.drawImage(main, 0, 0, null);
-        if (Utils.nonTransparentPixels(helmet) <= 32) {
-            g.drawImage(helmet, 0, 0, null);
-        }
+        g.drawImage(image.getSubimage(8, 8, 8, 8), 0, 0, null);
+        drawOverlay(g, image, isNewImage, 40, 8, 8, 8, 0, 0);
+        g.dispose();
 
-        return new ImageIcon(head.getScaledInstance(20, 20, Image.SCALE_SMOOTH));
+        return new ImageIcon(head.getScaledInstance(20, 20, Image.SCALE_FAST));
     }
 
     public static ImageIcon getHead(File file) {
-        BufferedImage image = null;
-        try {
-            image = ImageIO.read(file);
-        } catch (IOException e) {
-            LogManager.logStackTrace(e);
-        }
-
-        if (image == null) {
-            return getHead(Utils.getImage("/assets/image/skins/default.png"));
-        }
-
-        try {
-            image = ImageIO.read(file);
-        } catch (IOException e) {
-            LogManager.logStackTrace(e);
-        }
-
-        return getHead(image);
+        BufferedImage image = read(file);
+        return getHead(image == null ? Utils.getImage(DEFAULT_SKIN) : image);
     }
 
     public static ImageIcon getDefaultSkin() {
-        return getSkin(Utils.getImage("/assets/image/skins/default.png"));
+        return getSkin(Utils.getImage(DEFAULT_SKIN));
     }
 
     public static ImageIcon getSkin(BufferedImage image) {
-        // new skins are 64x64 and old ones are 64x32
-        boolean isNewImage = image.getWidth() == 64 && image.getHeight() == 64;
+        image = normalise(image);
 
-        BufferedImage head = image.getSubimage(8, 8, 8, 8);
-        BufferedImage helmet = image.getSubimage(40, 8, 8, 8);
-
-        BufferedImage leftArm = image.getSubimage(44, 20, 4, 12);
-        BufferedImage rightArm;
-
-        if (!isNewImage || Utils.nonTransparentPixels(image.getSubimage(36, 52, 4, 12)) == 48) {
-            rightArm = Utils.flipImage(leftArm);
-        } else {
-            rightArm = image.getSubimage(36, 52, 4, 12);
-        }
-
-        BufferedImage body = image.getSubimage(20, 20, 8, 12);
-
-        BufferedImage leftLeg = image.getSubimage(4, 20, 4, 12);
-        BufferedImage rightLeg;
-
-        if (!isNewImage || Utils.nonTransparentPixels(image.getSubimage(20, 52, 4, 12)) == 48) {
-            rightLeg = Utils.flipImage(leftLeg);
-        } else {
-            rightLeg = image.getSubimage(20, 52, 4, 12);
-        }
+        // new skins are 64x64 and old (legacy) ones are 64x32
+        boolean isNewImage = image.getHeight() == 64;
+        boolean slim = isNewImage && isSlim(image);
+        int armWidth = slim ? 3 : 4;
 
         BufferedImage skin = new BufferedImage(16, 32, BufferedImage.TYPE_INT_ARGB);
-
         Graphics g = skin.getGraphics();
-        g.drawImage(head, 4, 0, null);
 
-        // Draw the helmet on the skin if more than half of the pixels are not
-        // transparent.
-        if (Utils.nonTransparentPixels(helmet) <= 32) {
-            g.drawImage(helmet, 4, 0, null);
+        // head + hat
+        g.drawImage(image.getSubimage(8, 8, 8, 8), 4, 0, null);
+        drawOverlay(g, image, isNewImage, 40, 8, 8, 8, 4, 0);
+
+        // body + jacket
+        g.drawImage(image.getSubimage(20, 20, 8, 12), 4, 8, null);
+        if (isNewImage) {
+            drawOverlay(g, image, true, 20, 36, 8, 12, 4, 8);
         }
 
-        g.drawImage(leftArm, 0, 8, null);
-        g.drawImage(rightArm, 12, 8, null);
+        // arms (player's right arm is on the left of the preview)
+        int rightArmX = 4 - armWidth;
+        BufferedImage rightArm = image.getSubimage(44, 20, armWidth, 12);
+        g.drawImage(rightArm, rightArmX, 8, null);
+        if (isNewImage) {
+            drawOverlay(g, image, true, 44, 36, armWidth, 12, rightArmX, 8);
+        }
 
-        g.drawImage(body, 4, 8, null);
+        if (isNewImage && Utils.nonTransparentPixels(image.getSubimage(36, 52, armWidth, 12)) != 0) {
+            g.drawImage(image.getSubimage(36, 52, armWidth, 12), 12, 8, null);
+            drawOverlay(g, image, true, 52, 52, armWidth, 12, 12, 8);
+        } else {
+            g.drawImage(Utils.flipImage(rightArm), 12, 8, null);
+        }
 
-        g.drawImage(leftLeg, 4, 20, null);
-        g.drawImage(rightLeg, 8, 20, null);
+        // legs
+        BufferedImage rightLeg = image.getSubimage(4, 20, 4, 12);
+        g.drawImage(rightLeg, 4, 20, null);
+        if (isNewImage) {
+            drawOverlay(g, image, true, 4, 36, 4, 12, 4, 20);
+        }
 
-        return new ImageIcon(skin.getScaledInstance(128, 256, Image.SCALE_SMOOTH));
+        if (isNewImage && Utils.nonTransparentPixels(image.getSubimage(20, 52, 4, 12)) != 0) {
+            g.drawImage(image.getSubimage(20, 52, 4, 12), 8, 20, null);
+            drawOverlay(g, image, true, 4, 52, 4, 12, 8, 20);
+        } else {
+            g.drawImage(Utils.flipImage(rightLeg), 8, 20, null);
+        }
+
+        g.dispose();
+
+        return new ImageIcon(skin.getScaledInstance(128, 256, Image.SCALE_FAST));
     }
 
     public static ImageIcon getSkin(File file) {
-        BufferedImage image = null;
+        BufferedImage image = read(file);
+        return getSkin(image == null ? Utils.getImage(DEFAULT_SKIN) : image);
+    }
+
+    /**
+     * Draws an overlay (second layer) region. Legacy 64x32 skins often have a fully opaque hat area, which Minecraft
+     * ignores, so the same is done here.
+     */
+    private static void drawOverlay(Graphics g, BufferedImage image, boolean isNewImage, int sx, int sy, int w,
+            int h, int dx, int dy) {
+        BufferedImage overlay = image.getSubimage(sx, sy, w, h);
+        int opaque = Utils.nonTransparentPixels(overlay);
+
+        if (opaque == 0 || (!isNewImage && opaque == w * h)) {
+            return;
+        }
+
+        g.drawImage(overlay, dx, dy, null);
+    }
+
+    /**
+     * Slim (Alex) skins have 3px wide arms, leaving the last 2 columns of the right arm area empty.
+     */
+    private static boolean isSlim(BufferedImage image) {
+        return Utils.nonTransparentPixels(image.getSubimage(54, 20, 2, 12)) == 0;
+    }
+
+    /**
+     * Scales HD skins (128x128 etc) down to the standard 64 wide size and converts to ARGB.
+     */
+    private static BufferedImage normalise(BufferedImage image) {
+        int height = image.getWidth() == 0 ? 32 : Math.max(32, image.getHeight() * 64 / image.getWidth());
+        height = height >= 64 ? 64 : 32;
+
+        BufferedImage normalised = new BufferedImage(64, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics g = normalised.getGraphics();
+        g.drawImage(image, 0, 0, 64, image.getWidth() == 0 ? height : image.getHeight() * 64 / image.getWidth(),
+                null);
+        g.dispose();
+
+        return normalised;
+    }
+
+    private static BufferedImage read(File file) {
         try {
-            image = ImageIO.read(file);
+            return ImageIO.read(file);
         } catch (IOException e) {
             LogManager.logStackTrace(e);
+            return null;
         }
-
-        if (image == null) {
-            return getSkin(Utils.getImage("/assets/image/skins/default.png"));
-        }
-
-        try {
-            image = ImageIO.read(file);
-        } catch (IOException e) {
-            LogManager.logStackTrace(e);
-        }
-
-        return getSkin(image);
     }
 }

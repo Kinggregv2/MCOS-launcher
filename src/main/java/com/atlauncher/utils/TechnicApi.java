@@ -17,7 +17,6 @@
  */
 package com.atlauncher.utils;
 
-import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 import com.atlauncher.constants.Constants;
@@ -36,25 +35,25 @@ import okhttp3.CacheControl;
 public class TechnicApi {
     public static TechnicSearchResults getTrendingModpacks() {
         return NetworkClient.getCached(String.format("%s/trending?build=%s", Constants.TECHNIC_API_URL,
-                Constants.LAUNCHER_NAME.toLowerCase(Locale.ENGLISH)), TechnicSearchResults.class,
+                "atlauncher"), TechnicSearchResults.class,
                 new CacheControl.Builder().maxStale(10, TimeUnit.MINUTES).build());
     }
 
     public static TechnicSearchResults searchModpacks(String query) {
         return NetworkClient.getCached(String.format("%s/search?q=%s&build=%s", Constants.TECHNIC_API_URL, query,
-                Constants.LAUNCHER_NAME.toLowerCase(Locale.ENGLISH)), TechnicSearchResults.class,
+                "atlauncher"), TechnicSearchResults.class,
                 new CacheControl.Builder().maxStale(10, TimeUnit.MINUTES).build());
     }
 
     public static TechnicModpack getModpackBySlug(String slug) {
         return NetworkClient.getCached(String.format("%s/modpack/%s?build=%s", Constants.TECHNIC_API_URL, slug,
-                Constants.LAUNCHER_NAME.toLowerCase(Locale.ENGLISH)), TechnicModpack.class,
+                "atlauncher"), TechnicModpack.class,
                 new CacheControl.Builder().maxStale(10, TimeUnit.MINUTES).build());
     }
 
     public static TechnicModpack getModpackBySlugWithThrow(String slug) throws DownloadException {
         return NetworkClient.getCachedWithThrow(String.format("%s/modpack/%s?build=%s", Constants.TECHNIC_API_URL, slug,
-                Constants.LAUNCHER_NAME.toLowerCase(Locale.ENGLISH)), TechnicModpack.class,
+                "atlauncher"), TechnicModpack.class,
                 new CacheControl.Builder().maxStale(10, TimeUnit.MINUTES).build());
     }
 

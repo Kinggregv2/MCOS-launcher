@@ -54,7 +54,9 @@ public class Constants {
 
     // Launcher config
     public static final LauncherVersion VERSION;
-    public static final String LAUNCHER_NAME = "ATLauncher";
+    public static final String LAUNCHER_NAME = "MC OS";
+    // file system safe version of the launcher name, used for config files and folders
+    public static final String LAUNCHER_ID = "MCOS";
     public static final String LAUNCHER_WEBSITE = "https://atlauncher.com";
     public static final String DEFAULT_THEME_CLASS = "com.atlauncher.themes.Dark";
     public static final String GA_TRACKING_ID = "UA-88820616-7";

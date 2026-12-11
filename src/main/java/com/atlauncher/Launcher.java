@@ -161,6 +161,11 @@ public class Launcher {
     }
 
     public boolean launcherHasUpdate() {
+        // MC OS is a fork: the update server only has ATLauncher builds, so never self update from it
+        if (true) {
+            return false;
+        }
+
         try (InputStreamReader fileReader = new InputStreamReader(
             Files.newInputStream(FileSystem.JSON.resolve("version.json")), StandardCharsets.UTF_8)) {
             this.latestLauncherVersion = Gsons.DEFAULT.fromJson(fileReader, LauncherVersion.class);

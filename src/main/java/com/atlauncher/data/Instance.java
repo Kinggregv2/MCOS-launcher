@@ -1636,7 +1636,7 @@ public class Instance extends MinecraftVersion implements ModManagement {
         instanceCfg.setProperty("totalTimePlayed", "0");
 
         try (OutputStream outputStream = Files.newOutputStream(instanceCfgPath)) {
-            instanceCfg.store(outputStream, "Exported by ATLauncher");
+            instanceCfg.store(outputStream, "Exported by MC OS");
         } catch (JsonIOException | IOException e) {
             LogManager.logStackTrace("Failed to save mmc-pack.json", e);
 

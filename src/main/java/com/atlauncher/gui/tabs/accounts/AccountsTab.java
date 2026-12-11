@@ -87,7 +87,7 @@ public class AccountsTab extends HierarchyPanel implements Tab {
                     "login here.<br><br>If you don't have an existing " +
                     "account, you can get one " +
                     "<a href=\"https://atl.pw/create-account\">by buying " +
-                    "Minecraft here</a>. ATLauncher doesn't work with cracked" +
+                    "Minecraft here</a>. MC OS doesn't work with cracked" +
                     " accounts."))
             .build());
         infoTextPane.setEditable(false);

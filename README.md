@@ -1,11 +1,10 @@
-# ATLauncher
+# MC OS
 
-![Application](https://github.com/ATLauncher/ATLauncher/workflows/Application/badge.svg?branch=master)
-[![Discord](https://discordapp.com/api/guilds/117047818136322057/embed.png?style=shield)](https://atl.pw/discord)
+MC OS is a fork of [ATLauncher](https://github.com/ATLauncher/ATLauncher).
 
 ## What is it
 
-ATLauncher is a launcher for Minecraft which integrates multiple different modpacks to allow you to download and install
+MC OS is a launcher for Minecraft which integrates multiple different modpacks to allow you to download and install
 modpacks easily and quickly.
 
 ## Links
