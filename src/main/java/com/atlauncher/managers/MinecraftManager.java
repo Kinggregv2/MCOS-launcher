@@ -163,6 +163,33 @@ public class MinecraftManager {
     }
 
     /**
+     * MC OS: refreshes the Minecraft version list and the Java runtime list straight from Mojang (ATLauncher's
+     * launcher used copies on its own server). Keeps the last good copy when offline.
+     */
+    public static void refreshMojangData() {
+        refreshMojangFile(Constants.MINECRAFT_VERSION_MANIFEST_URL, "minecraft_versions.json");
+        refreshMojangFile(Constants.MINECRAFT_JAVA_RUNTIME_URL, "java_runtimes.json");
+    }
+
+    private static void refreshMojangFile(String url, String name) {
+        try {
+            byte[] data = fetchMojangMetadata(url);
+            Gsons.DEFAULT.fromJson(new String(data, StandardCharsets.UTF_8), JsonObject.class); // must be JSON
+            Files.createDirectories(FileSystem.JSON);
+            Path temporary = Files.createTempFile(FileSystem.JSON, name, ".tmp");
+            try {
+                Files.write(temporary, data);
+                Files.move(temporary, FileSystem.JSON.resolve(name), StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
+        } catch (Exception e) {
+            LogManager.logStackTrace("Couldn't refresh " + name + " from Mojang", e);
+        }
+    }
+
+    /**
      * Loads info about the different Minecraft versions
      */
     public static void loadMinecraftVersions() {

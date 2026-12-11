@@ -55,7 +55,7 @@ public class ConsoleBottomBar extends BottomBar implements RelocalizationListene
 
         leftSide.add(this.clearButton);
         leftSide.add(this.copyLogButton);
-        leftSide.add(this.uploadLogButton);
+        // MC OS: no "Upload Log" (it uploaded to ATLauncher's paste server)
         leftSide.add(this.killMinecraftButton);
 
         this.killMinecraftButton.setVisible(false);

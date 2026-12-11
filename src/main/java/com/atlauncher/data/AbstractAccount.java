@@ -172,6 +172,9 @@ public abstract class AbstractAccount implements Serializable {
                 }
             } else {
                 try {
+                    if (!com.atlauncher.network.NetworkAllowlist.isAllowedUrl(skinURL)) {
+                        throw new IOException("Blocked by MC OS: " + skinURL);
+                    }
                     HttpURLConnection conn = (HttpURLConnection) new URL(skinURL).openConnection();
                     try {
                         if (conn.getResponseCode() == 200) {

@@ -55,6 +55,33 @@ public class ConfigManager {
         return defaultValue;
     }
 
+    /**
+     * MC OS: switches off everything that needs a server other than Modrinth, Microsoft, Mojang and the mod
+     * loaders' own (CurseForge, FTB, Technic, crash reports, statistics).
+     */
+    @SuppressWarnings("unchecked")
+    private static void applyMcosOverrides() {
+        String[] off = { "platforms.curseforge.modpacksEnabled", "platforms.curseforge.modsEnabled",
+                "platforms.ftb.modpacksEnabled", "platforms.technic.modpacksEnabled", "errorReporting.enabled",
+                "analytics.enabledNew" };
+        if (Data.CONFIG_OVERRIDES == null) {
+            Data.CONFIG_OVERRIDES = new java.util.HashMap<>();
+        }
+        for (String key : off) {
+            Map<String, Object> level = Data.CONFIG_OVERRIDES;
+            String[] parts = key.split("\\.");
+            for (int i = 0; i < parts.length - 1; i++) {
+                Object next = level.get(parts[i]);
+                if (!(next instanceof Map)) {
+                    next = new java.util.HashMap<String, Object>();
+                    level.put(parts[i], next);
+                }
+                level = (Map<String, Object>) next;
+            }
+            level.put(parts[parts.length - 1], false);
+        }
+    }
+
     private static boolean hasConfigItem(String key, Map<String, Object> source) {
         if (source == null) {
             return false;
@@ -170,6 +197,8 @@ public class ConfigManager {
                 LogManager.logStackTrace("Failed to read in config overrides", e);
             }
         }
+
+        applyMcosOverrides();
 
         afterConfigLoaded();
 

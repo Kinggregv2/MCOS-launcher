@@ -143,6 +143,6 @@ public class Library {
         }
 
         // adjust the download url
-        downloads.artifact.url = String.format("%s/maven/%s", Constants.DOWNLOAD_SERVER, downloads.artifact.path);
+        downloads.artifact.url = "https://repo1.maven.org/maven2/" + downloads.artifact.path; // MC OS: Maven Central
     }
 }

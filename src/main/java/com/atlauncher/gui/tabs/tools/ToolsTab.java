@@ -43,7 +43,7 @@ public class ToolsTab extends HierarchyPanel implements Tab {
 
         mainPanel.setLayout(new GridLayout(3, 2, 10, 10));
 
-        mainPanel.add(new NetworkCheckerToolPanel(viewModel));
+        // MC OS: no network checker (it tested and reported to ATLauncher's servers)
         mainPanel.add(new LogClearerToolPanel(viewModel));
         mainPanel.add(new DebugModePanel(viewModel));
         mainPanel.add(new DownloadClearerToolPanel(viewModel));

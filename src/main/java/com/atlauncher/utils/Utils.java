@@ -1010,7 +1010,7 @@ public class Utils {
     public static boolean testProxy(Proxy proxy) {
         try {
             HttpURLConnection connection;
-            URL url = new URL(String.format("%s/ping", Constants.DOWNLOAD_SERVER));
+            URL url = new URL(Constants.MINECRAFT_VERSION_MANIFEST_URL); // MC OS: not ATLauncher's server
             connection = (HttpURLConnection) url.openConnection(proxy);
             connection.setUseCaches(false);
             connection.setDefaultUseCaches(false);

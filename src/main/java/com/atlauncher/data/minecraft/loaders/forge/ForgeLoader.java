@@ -103,8 +103,10 @@ public class ForgeLoader implements Loader {
 
         this.installerPath = FileSystem.LOADERS
                 .resolve("forge-" + this.minecraft + "-" + this.version + "-installer.jar");
-        this.installerUrl = Constants.DOWNLOAD_SERVER + "/maven/net/minecraftforge/forge/" + this.minecraft + "-"
-                + this.version + "/forge-" + this.minecraft + "-" + this.version + "-installer.jar";
+        // MC OS: straight from Forge (ATLauncher used its own mirror)
+        String forgeVersion = this.rawVersion != null ? this.rawVersion : this.minecraft + "-" + this.version;
+        this.installerUrl = Constants.FORGE_MAVEN_BASE + "net/minecraftforge/forge/" + forgeVersion + "/forge-"
+                + forgeVersion + "-installer.jar";
 
         if (metadata.containsKey("installerSize")) {
             Object value = metadata.get("installerSize");
@@ -160,6 +162,12 @@ public class ForgeLoader implements Loader {
 
     @Override
     public void downloadAndExtractInstaller() throws Exception {
+        if (installerSha1 == null) {
+            // MC OS: Forge publishes a checksum next to each installer
+            String sha1 = com.atlauncher.network.Download.build().setUrl(this.installerUrl + ".sha1").asString();
+            installerSha1 = sha1 != null && sha1.trim().matches("[0-9a-f]{40}") ? sha1.trim() : null;
+        }
+
         OkHttpClient httpClient = Network.createProgressClient(instanceInstaller);
 
         Download download = Download.build().setUrl(this.installerUrl).downloadTo(installerPath)

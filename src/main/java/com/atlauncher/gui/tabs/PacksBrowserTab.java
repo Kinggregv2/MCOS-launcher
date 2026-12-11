@@ -53,14 +53,12 @@ import com.atlauncher.evnt.manager.RelocalizationManager;
 import com.atlauncher.evnt.manager.TabChangeManager;
 import com.atlauncher.evnt.manager.ThemeManager;
 import com.atlauncher.gui.WheelScrollLayerUI;
-import com.atlauncher.gui.panels.packbrowser.ATLauncherPacksPanel;
 import com.atlauncher.gui.panels.packbrowser.CurseForgePacksPanel;
 import com.atlauncher.gui.panels.packbrowser.FTBPacksPanel;
 import com.atlauncher.gui.panels.packbrowser.ModrinthPacksPanel;
 import com.atlauncher.gui.panels.packbrowser.PackBrowserPlatformPanel;
 import com.atlauncher.gui.panels.packbrowser.PacksBrowserTabTitlePanel;
 import com.atlauncher.gui.panels.packbrowser.TechnicPacksPanel;
-import com.atlauncher.gui.panels.packbrowser.UnifiedPacksPanel;
 import com.atlauncher.managers.ConfigManager;
 import com.atlauncher.managers.DialogManager;
 import com.atlauncher.managers.MinecraftManager;
@@ -97,8 +95,6 @@ public final class PacksBrowserTab extends JPanel
     private final JLabel platformMessageJLabel = new JLabel();
 
     private final JTabbedPane platformTabbedPane = new JTabbedPane();
-    private final PackBrowserPlatformPanel unifiedPacksPanel = new UnifiedPacksPanel();
-    private final PackBrowserPlatformPanel atlauncherPacksPanel = new ATLauncherPacksPanel();
     private final PackBrowserPlatformPanel curseForgePacksPanel = new CurseForgePacksPanel();
     private final PackBrowserPlatformPanel ftbPacksPanel = new FTBPacksPanel();
     private final PackBrowserPlatformPanel modrinthPacksPanel = new ModrinthPacksPanel();
@@ -275,11 +271,7 @@ public final class PacksBrowserTab extends JPanel
 
         int index = 0;
 
-        platformTabbedPane.add(unifiedPacksPanel);
-        platformTabbedPane.setTabComponentAt(index++, new PacksBrowserTabTitlePanel("Search"));
-
-        platformTabbedPane.add(atlauncherPacksPanel);
-        platformTabbedPane.setTabComponentAt(index++, new PacksBrowserTabTitlePanel("ATLauncher"));
+        // MC OS: no cross-platform search or ATLauncher packs (both need ATLauncher's servers)
 
         if (ConfigManager.getConfigItem("platforms.curseforge.modpacksEnabled", true)) {
             platformTabbedPane.add(curseForgePacksPanel);

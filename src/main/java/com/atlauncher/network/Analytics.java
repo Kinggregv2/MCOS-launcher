@@ -91,6 +91,9 @@ public final class Analytics {
     }
 
     public static void trackEvent(AnalyticsEvent event) {
+        if (!isEnabled()) {
+            return; // MC OS: nothing is collected
+        }
         events.add(event);
 
         if (events.size() >= 10 && sessionInitialised) {
@@ -106,6 +109,9 @@ public final class Analytics {
     }
 
     private static void sendEvents(List<AnalyticsEvent> events, boolean wait) {
+        if (!isEnabled()) {
+            return; // MC OS: nothing is sent
+        }
         LogManager.debug(String.format(Locale.ENGLISH, "Sending %d batched events", events.size()));
 
         Map<String, Object> body = new HashMap<>();
@@ -180,6 +186,10 @@ public final class Analytics {
     }
 
     public static boolean isEnabled() {
+        // MC OS: no statistics are sent anywhere
+        if (true) {
+            return false;
+        }
         if (Utils.isDevelopment() || !Constants.VERSION.isReleaseStream()) {
             return false;
         }

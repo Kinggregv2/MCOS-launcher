@@ -1,0 +1,7 @@
+#!/bin/sh
+# MC OS launcher: keeps its files in the user's data folder
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/mcos-launcher"
+mkdir -p "$dir"
+exec java -Dawt.useSystemAAFontSettings=on -Dswing.aatext=true \
+    -jar /usr/share/mcos-launcher/mcos-launcher.jar \
+    --working-dir="$dir" --install-method=rpm --no-launcher-update "$@"
