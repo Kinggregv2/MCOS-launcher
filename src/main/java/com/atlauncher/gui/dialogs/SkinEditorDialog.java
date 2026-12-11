@@ -417,7 +417,8 @@ public class SkinEditorDialog extends JDialog {
         saveButton.addActionListener(e -> saveAs());
         buttons.add(saveButton);
 
-        if (account != null) {
+        // offline accounts can't upload skins, they can only be saved to a file
+        if (account != null && !account.offline) {
             JButton uploadButton = new JButton(GetText.tr("Use This Skin"));
             uploadButton.setToolTipText(GetText.tr("Upload this skin to {0}", account.minecraftUsername));
             uploadButton.addActionListener(e -> upload());

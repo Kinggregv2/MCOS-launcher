@@ -231,6 +231,10 @@ public class AccountManager {
     }
 
     private static boolean isAcceptedMicrosoftAccount(MicrosoftAccount account) {
+        if (account != null && account.getClass() == MicrosoftAccount.class && account.offline) {
+            return account.minecraftUsername != null && account.uuid != null && account.accessToken != null;
+        }
+
         return account != null && account.getClass() == MicrosoftAccount.class && account.accessToken != null
             && account.oauthToken != null && account.oauthToken.accessToken != null
             && account.oauthToken.refreshToken != null;

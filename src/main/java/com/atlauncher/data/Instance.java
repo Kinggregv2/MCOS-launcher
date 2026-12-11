@@ -907,8 +907,11 @@ public class Instance extends MinecraftVersion implements ModManagement {
             return false;
         }
 
+        // offline accounts never sign in and already have a player name
+        final boolean offlineAccount = account.offline;
+
         // if Microsoft account must login again, then make sure to do that
-        if (!offline && account.mustLogin) {
+        if (!offline && !offlineAccount && account.mustLogin) {
             if (!account.ensureAccountIsLoggedIn()) {
                 LogManager.info("You must login to your account before continuing.");
                 return false;
@@ -917,7 +920,7 @@ public class Instance extends MinecraftVersion implements ModManagement {
 
         String playerName = account.minecraftUsername;
 
-        if (offline) {
+        if (offline && !offlineAccount) {
             playerName = DialogManager.okDialog().setTitle(GetText.tr("Offline Player Name"))
                 .setContent(GetText.tr("Choose your offline player name:")).showInput(playerName);
 
@@ -1024,7 +1027,7 @@ public class Instance extends MinecraftVersion implements ModManagement {
                     wrapperCommand = null;
                 }
 
-                if (!offline) {
+                if (!offline && !offlineAccount) {
                     LogManager.info("Logging into Minecraft!");
                     ProgressDialog<Boolean> loginDialog = new ProgressDialog<>(GetText.tr("Logging Into Minecraft"),
                         0, GetText.tr("Logging Into Minecraft"), "Aborted login to Minecraft!");

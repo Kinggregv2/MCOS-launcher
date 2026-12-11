@@ -44,6 +44,7 @@ import org.mini2Dx.gettext.GetText;
 
 import com.atlauncher.App;
 import com.atlauncher.builders.HTMLBuilder;
+import com.atlauncher.constants.Constants;
 import com.atlauncher.data.MicrosoftAccount;
 import com.atlauncher.gui.dialogs.LoginWithMicrosoftDialog;
 import com.atlauncher.gui.dialogs.ProgressDialog;
@@ -65,9 +66,13 @@ public class AccountsTab extends HierarchyPanel implements Tab {
 
     private JLabel userSkin;
     private JPanel skinButtons;
+    private JButton uploadSkinButton;
+    private JButton reloadSkinButton;
     private JComboBox<ComboItem<String>> accountsComboBox;
     private JButton deleteButton;
     private JButton loginWithMicrosoftButton;
+    private JButton addOfflineAccountButton;
+    private JMenuItem updateUsername;
     private JMenuItem refreshAccessTokenMenuItem;
     private JMenuItem updateSkin;
     private JMenuItem changeSkin;
@@ -84,16 +89,9 @@ public class AccountsTab extends HierarchyPanel implements Tab {
         infoPanel.setBorder(BorderFactory.createEmptyBorder(60, 250, 0, 250));
 
         JEditorPane infoTextPane = new JEditorPane("text/html", new HTMLBuilder().center().text(GetText.tr(
-                "In order to login and use ATLauncher modpacks, " +
-                    "you must authenticate with your existing " +
-                    "Minecraft/Mojang account. You must own and have paid " +
-                    "for the Minecraft Java edition " +
-                    "(not the Windows 10 edition) and use the same " +
-                    "login here.<br><br>If you don't have an existing " +
-                    "account, you can get one " +
-                    "<a href=\"https://atl.pw/create-account\">by buying " +
-                    "Minecraft here</a>. MC OS doesn't work with cracked" +
-                    " accounts."))
+                "Add an offline account with any player name to play. Offline accounts can play singleplayer, LAN and "
+                    + "servers running in offline mode.<br><br>Signing in with Microsoft lets you play on online "
+                    + "servers and use your own skin in game."))
             .build());
         infoTextPane.setEditable(false);
         infoTextPane.setFocusable(false);
@@ -168,11 +166,18 @@ public class AccountsTab extends HierarchyPanel implements Tab {
                 }
 
                 viewModel.pushNewAccounts();
-                accountsComboBox.setSelectedItem(AccountManager.getSelectedAccount());
+                selectAccountInComboBox(AccountManager.getSelectedAccount());
             }
         });
         buttons.add(deleteButton);
+        loginWithMicrosoftButton.setVisible(Constants.isMicrosoftLoginAvailable());
+
+        addOfflineAccountButton = new JButton(GetText.tr("Add Offline Account"));
+        addOfflineAccountButton.setToolTipText(GetText.tr("Play with any player name, without signing in"));
+        addOfflineAccountButton.addActionListener(e -> addOfflineAccount());
+
         buttons.add(loginWithMicrosoftButton);
+        buttons.add(addOfflineAccountButton);
         bottomPanel.add(buttons, gbc);
 
         rightPanel.add(bottomPanel, BorderLayout.CENTER);
@@ -191,7 +196,7 @@ public class AccountsTab extends HierarchyPanel implements Tab {
         updateSkin.addActionListener(e -> reloadSkin());
         contextMenu.add(updateSkin);
 
-        JMenuItem updateUsername = new JMenuItem(GetText.tr("Update Username"));
+        updateUsername = new JMenuItem(GetText.tr("Update Username"));
         updateUsername.addActionListener(e -> viewModel.updateUsername());
         contextMenu.add(updateUsername);
 
@@ -223,9 +228,9 @@ public class AccountsTab extends HierarchyPanel implements Tab {
         skinButtons.setVisible(false);
         addSkinButton(GetText.tr("Edit Skin"), GetText.tr("Paint your skin in the built in 3D skin editor"),
             this::editSkin);
-        addSkinButton(GetText.tr("Upload Skin File"), GetText.tr("Use a skin .png file you already have"),
-            this::changeSkin);
-        addSkinButton(GetText.tr("Reload Skin"), GetText.tr("Download your current skin again"),
+        uploadSkinButton = addSkinButton(GetText.tr("Upload Skin File"),
+            GetText.tr("Use a skin .png file you already have"), this::changeSkin);
+        reloadSkinButton = addSkinButton(GetText.tr("Reload Skin"), GetText.tr("Download your current skin again"),
             this::reloadSkin);
 
         JPanel skinPanel = new JPanel();
@@ -246,7 +251,49 @@ public class AccountsTab extends HierarchyPanel implements Tab {
         accountsComboBox.setSelectedIndex(0);
     }
 
-    private void addSkinButton(String text, String tooltip, Runnable action) {
+    /**
+     * The combo box holds "Add An Account" followed by the accounts in order, so select by index.
+     */
+    private void selectAccountInComboBox(MicrosoftAccount account) {
+        int index = AccountManager.getAccounts().indexOf(account);
+        if (index != -1 && index + 1 < accountsComboBox.getItemCount()) {
+            accountsComboBox.setSelectedIndex(index + 1);
+        }
+    }
+
+    private void addOfflineAccount() {
+        String name = DialogManager.okDialog().setTitle(GetText.tr("Add Offline Account"))
+            .setContent(GetText.tr("Player name (3 to 16 letters, numbers or _):")).showInput("");
+
+        if (name == null) {
+            return;
+        }
+        name = name.trim();
+
+        if (!name.matches("[A-Za-z0-9_]{3,16}")) {
+            DialogManager.okDialog().setTitle(GetText.tr("Invalid Player Name"))
+                .setContent(GetText.tr("Player names must be 3 to 16 characters long and can only use letters, "
+                    + "numbers and _."))
+                .setType(DialogManager.ERROR).show();
+            return;
+        }
+
+        for (MicrosoftAccount existing : AccountManager.getAccounts()) {
+            if (existing.offline && existing.minecraftUsername.equalsIgnoreCase(name)) {
+                DialogManager.okDialog().setTitle(GetText.tr("Account Already Added"))
+                    .setContent(GetText.tr("There is already an offline account called {0}.", name))
+                    .setType(DialogManager.ERROR).show();
+                return;
+            }
+        }
+
+        MicrosoftAccount account = MicrosoftAccount.createOffline(name);
+        AccountManager.addAccount(account);
+        viewModel.pushNewAccounts();
+        selectAccountInComboBox(AccountManager.getSelectedAccount());
+    }
+
+    private JButton addSkinButton(String text, String tooltip, Runnable action) {
         JButton button = new JButton(text);
         button.setToolTipText(tooltip);
         button.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -256,6 +303,7 @@ public class AccountsTab extends HierarchyPanel implements Tab {
             skinButtons.add(Box.createVerticalStrut(6));
         }
         skinButtons.add(button);
+        return button;
     }
 
     private void editSkin() {
@@ -338,12 +386,21 @@ public class AccountsTab extends HierarchyPanel implements Tab {
                 userSkin.setIcon(SkinUtils.getDefaultSkin());
                 userSkin.setCursor(Cursor.getDefaultCursor());
                 userSkin.setToolTipText(null);
-                loginWithMicrosoftButton.setVisible(true);
+                loginWithMicrosoftButton.setVisible(Constants.isMicrosoftLoginAvailable());
+                addOfflineAccountButton.setVisible(true);
                 refreshAccessTokenMenuItem.setVisible(false);
             } else {
                 deleteButton.setVisible(true);
-                loginWithMicrosoftButton.setVisible(true);
-                refreshAccessTokenMenuItem.setVisible(true);
+                loginWithMicrosoftButton.setVisible(Constants.isMicrosoftLoginAvailable());
+                addOfflineAccountButton.setVisible(true);
+
+                // offline accounts have no Microsoft login, so can't upload or download skins
+                refreshAccessTokenMenuItem.setVisible(!account.offline);
+                updateUsername.setVisible(!account.offline);
+                changeSkin.setVisible(!account.offline);
+                updateSkin.setVisible(!account.offline);
+                uploadSkinButton.setVisible(!account.offline);
+                reloadSkinButton.setVisible(!account.offline);
 
                 deleteButton.setText(GetText.tr("Delete"));
                 skinButtons.setVisible(true);
@@ -384,6 +441,10 @@ public class AccountsTab extends HierarchyPanel implements Tab {
         accountsComboBox = null;
         deleteButton = null;
         loginWithMicrosoftButton = null;
+        addOfflineAccountButton = null;
+        updateUsername = null;
+        uploadSkinButton = null;
+        reloadSkinButton = null;
         refreshAccessTokenMenuItem = null;
         updateSkin = null;
         changeSkin = null;

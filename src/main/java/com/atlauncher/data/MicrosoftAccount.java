@@ -18,9 +18,11 @@
 package com.atlauncher.data;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.mini2Dx.gettext.GetText;
 
@@ -70,6 +72,29 @@ public final class MicrosoftAccount extends AbstractAccount {
      */
     public boolean mustLogin;
 
+    /**
+     * If this is an offline account, which isn't signed in to Microsoft and can only play offline.
+     */
+    public boolean offline;
+
+    private MicrosoftAccount() {
+    }
+
+    /**
+     * Creates an offline account with the given player name. It uses the same UUID that Minecraft gives offline
+     * players, and a random access token (the game needs one, but never checks it when playing offline).
+     */
+    public static MicrosoftAccount createOffline(String name) {
+        MicrosoftAccount account = new MicrosoftAccount();
+        account.offline = true;
+        account.username = name;
+        account.minecraftUsername = name;
+        account.uuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8)).toString()
+            .replace("-", "");
+        account.accessToken = UUID.randomUUID().toString().replace("-", "");
+        return account;
+    }
+
     public MicrosoftAccount(OauthTokenResponse oauthTokenResponse, XboxLiveAuthResponse xstsAuthResponse,
         LoginResponse loginResponse, Profile profile) {
         update(oauthTokenResponse, xstsAuthResponse, loginResponse, profile);
@@ -101,11 +126,15 @@ public final class MicrosoftAccount extends AbstractAccount {
 
     @Override
     public String getUserType() {
-        return "msa";
+        return offline ? "legacy" : "msa";
     }
 
     @Override
     public String getCurrentUsername() {
+        if (offline) {
+            return minecraftUsername;
+        }
+
         Profile profile = null;
 
         try {
@@ -125,16 +154,28 @@ public final class MicrosoftAccount extends AbstractAccount {
 
     @Override
     public void updateSkinPreCheck() {
+        if (offline) {
+            return;
+        }
+
         this.refreshAccessToken();
     }
 
     @Override
     public void changeSkinPreCheck() {
+        if (offline) {
+            return;
+        }
+
         this.refreshAccessToken();
     }
 
     @Override
     public String getSkinUrl() {
+        if (offline) {
+            return null;
+        }
+
         Profile profile = null;
 
         try {
@@ -158,6 +199,10 @@ public final class MicrosoftAccount extends AbstractAccount {
     }
 
     public boolean refreshAccessToken(boolean force) {
+        if (offline) {
+            return true;
+        }
+
         try {
             if (force || new Date().after(this.oauthToken.expiresAt)) {
                 LogManager.info("Oauth token expired. Attempting to refresh");
@@ -287,6 +332,10 @@ public final class MicrosoftAccount extends AbstractAccount {
     }
 
     public boolean ensureAccountIsLoggedIn() {
+        if (offline) {
+            return true;
+        }
+
         boolean hasCancelled = false;
         while (mustLogin) {
             int ret = DialogManager.okCancelDialog().setTitle(GetText.tr("You Must Login Again"))
@@ -316,6 +365,10 @@ public final class MicrosoftAccount extends AbstractAccount {
     }
 
     public boolean ensureAccessTokenValid() {
+        if (offline) {
+            return true;
+        }
+
         if (!ensureAccountIsLoggedIn()) {
             return false;
         }

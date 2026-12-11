@@ -201,9 +201,14 @@ public class Constants {
 
     public static final String DEFAULT_JAVA_PARAMETERS = "-XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M";
 
-    // Custom for ATLauncher Microsoft login constants
-    // if you fork or modify this launcher, you must not use this Client ID
-    public static final String MICROSOFT_LOGIN_CLIENT_ID = "90890812-00d1-48a8-8d3f-38465ef43b58";
+    // Microsoft login client ID: register your own Azure app (and get it approved by Mojang) and put its ID here.
+    // Microsoft sign in is turned off while this is empty.
+    public static final String MICROSOFT_LOGIN_CLIENT_ID = "";
+
+    public static boolean isMicrosoftLoginAvailable() {
+        return !MICROSOFT_LOGIN_CLIENT_ID.isEmpty();
+    }
+
     public static final int MICROSOFT_LOGIN_REDIRECT_PORT = 28562;
     public static final String MICROSOFT_LOGIN_REDIRECT_URL = "http://127.0.0.1:" + MICROSOFT_LOGIN_REDIRECT_PORT;
     public static final String MICROSOFT_LOGIN_REDIRECT_URL_ENCODED = "http%3A%2F%2F127.0.0.1%3A"
