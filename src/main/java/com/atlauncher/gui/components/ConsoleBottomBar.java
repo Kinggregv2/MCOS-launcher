@@ -26,7 +26,6 @@ import java.util.concurrent.ExecutionException;
 
 import javax.swing.JButton;
 import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
 
 import org.mini2Dx.gettext.GetText;
 
@@ -63,20 +62,6 @@ public class ConsoleBottomBar extends BottomBar implements RelocalizationListene
         this.add(leftSide, BorderLayout.WEST);
 
         RelocalizationManager.addListener(this);
-    }
-
-    public void hideBottomBarIconsIfNeeded() {
-        SwingUtilities.invokeLater(() -> {
-            int spaceLeft = getWidth() - leftSide.getWidth() - 20;
-
-            rightSide.setVisible(spaceLeft >= 40);
-            nodeCraftIcon.setVisible(spaceLeft >= 40);
-            discordIcon.setVisible(spaceLeft >= 80);
-            githubIcon.setVisible(spaceLeft >= 120);
-            redditIcon.setVisible(spaceLeft >= 160);
-            twitterIcon.setVisible(spaceLeft >= 200);
-            facebookIcon.setVisible(spaceLeft >= 240);
-        });
     }
 
     /**
@@ -146,17 +131,14 @@ public class ConsoleBottomBar extends BottomBar implements RelocalizationListene
 
     public void showKillMinecraft() {
         killMinecraftButton.setVisible(true);
-        hideBottomBarIconsIfNeeded();
     }
 
     public void hideKillMinecraft() {
         killMinecraftButton.setVisible(false);
-        hideBottomBarIconsIfNeeded();
     }
 
     public void setupLanguage() {
         this.onRelocalization();
-        hideBottomBarIconsIfNeeded();
     }
 
     @Override

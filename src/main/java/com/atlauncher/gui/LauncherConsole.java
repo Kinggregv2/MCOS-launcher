@@ -92,7 +92,6 @@ public class LauncherConsole extends JFrame implements RelocalizationListener {
             public void componentResized(ComponentEvent evt) {
                 Component c = (Component) evt.getSource();
 
-                bottomBar.hideBottomBarIconsIfNeeded();
                 setMinimumSize(new Dimension(Math.max(bottomBar.leftSide.getWidth(), 400), 200));
 
                 if (App.settings.rememberWindowSizePosition) {
@@ -116,7 +115,6 @@ public class LauncherConsole extends JFrame implements RelocalizationListener {
     @Override
     public void setVisible(boolean flag) {
         super.setVisible(flag);
-        bottomBar.hideBottomBarIconsIfNeeded();
         if (flag) {
             ConsoleStateManager.setState(ConsoleState.OPEN);
         } else {
