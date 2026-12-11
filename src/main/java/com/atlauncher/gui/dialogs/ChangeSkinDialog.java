@@ -73,7 +73,7 @@ public class ChangeSkinDialog extends JDialog {
 
         Analytics.sendScreenView("Change Skin Dialog");
 
-        setSize(445, 180);
+        setSize(520, 180);
         setLocationRelativeTo(parent);
         setLayout(new BorderLayout());
         setIconImage(Utils.getImage("/assets/image/icon.png"));
@@ -215,6 +215,14 @@ public class ChangeSkinDialog extends JDialog {
         });
         uploadButton.setEnabled(false);
         bottom.add(uploadButton);
+
+        JButton editorButton = new JButton(GetText.tr("Open Skin Editor"));
+        editorButton.setToolTipText(GetText.tr("Paint a skin yourself in the built in 3D skin editor"));
+        editorButton.addActionListener(e -> {
+            close();
+            new SkinEditorDialog(account, getOwner()).setVisible(true);
+        });
+        bottom.add(editorButton);
 
         JButton cancelButton = new JButton(GetText.tr("Cancel"));
         cancelButton.addActionListener(e -> close());

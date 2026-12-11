@@ -18,6 +18,8 @@
 package com.atlauncher.gui.tabs.accounts;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -27,6 +29,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JEditorPane;
@@ -60,6 +64,7 @@ public class AccountsTab extends HierarchyPanel implements Tab {
     private IAccountsViewModel viewModel;
 
     private JLabel userSkin;
+    private JPanel skinButtons;
     private JComboBox<ComboItem<String>> accountsComboBox;
     private JButton deleteButton;
     private JButton loginWithMicrosoftButton;
@@ -174,30 +179,16 @@ public class AccountsTab extends HierarchyPanel implements Tab {
 
         contextMenu = new JPopupMenu();
 
-        changeSkin = new JMenuItem(GetText.tr("Change Skin"));
-        changeSkin.addActionListener(e -> {
-            viewModel.changeSkin();
+        JMenuItem editSkin = new JMenuItem(GetText.tr("Edit Skin"));
+        editSkin.addActionListener(e -> editSkin());
+        contextMenu.add(editSkin);
 
-            // TODO Have this done via listener
-            // To describe, userSkin icon should be reactive, not active.
-            MicrosoftAccount account = viewModel.getSelectedAccount();
-            if (account != null) {
-                userSkin.setIcon(account.getMinecraftSkin());
-            }
-        });
+        changeSkin = new JMenuItem(GetText.tr("Upload Skin File"));
+        changeSkin.addActionListener(e -> changeSkin());
         contextMenu.add(changeSkin);
 
         updateSkin = new JMenuItem(GetText.tr("Reload Skin"));
-        updateSkin.addActionListener(e -> {
-            viewModel.updateSkin();
-
-            // TODO Have this done via listener
-            // To describe, userSkin icon should be reactive, not active.
-            MicrosoftAccount account = viewModel.getSelectedAccount();
-            if (account != null) {
-                userSkin.setIcon(account.getMinecraftSkin());
-            }
-        });
+        updateSkin.addActionListener(e -> reloadSkin());
         contextMenu.add(updateSkin);
 
         JMenuItem updateUsername = new JMenuItem(GetText.tr("Update Username"));
@@ -210,25 +201,85 @@ public class AccountsTab extends HierarchyPanel implements Tab {
         contextMenu.add(refreshAccessTokenMenuItem);
 
         userSkin = new JLabel(SkinUtils.getDefaultSkin());
+        userSkin.setAlignmentX(Component.CENTER_ALIGNMENT);
         userSkin.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
+                if (accountsComboBox.getSelectedIndex() == 0) {
+                    return;
+                }
+
                 if (e.getButton() == MouseEvent.BUTTON3) {
-                    if (accountsComboBox.getSelectedIndex() != 0) {
-                        contextMenu.show(userSkin, e.getX(), e.getY());
-                    }
+                    contextMenu.show(userSkin, e.getX(), e.getY());
+                } else if (e.getButton() == MouseEvent.BUTTON1) {
+                    editSkin();
                 }
             }
         });
-        userSkin.setBorder(
-            BorderFactory.createEmptyBorder(0, 60, 0, 0));
+
+        skinButtons = new JPanel();
+        skinButtons.setLayout(new BoxLayout(skinButtons, BoxLayout.Y_AXIS));
+        skinButtons.setAlignmentX(Component.CENTER_ALIGNMENT);
+        skinButtons.setVisible(false);
+        addSkinButton(GetText.tr("Edit Skin"), GetText.tr("Paint your skin in the built in 3D skin editor"),
+            this::editSkin);
+        addSkinButton(GetText.tr("Upload Skin File"), GetText.tr("Use a skin .png file you already have"),
+            this::changeSkin);
+        addSkinButton(GetText.tr("Reload Skin"), GetText.tr("Download your current skin again"),
+            this::reloadSkin);
+
+        JPanel skinPanel = new JPanel();
+        skinPanel.setLayout(new BoxLayout(skinPanel, BoxLayout.Y_AXIS));
+        skinPanel.setBorder(BorderFactory.createEmptyBorder(0, 60, 0, 0));
+        skinPanel.add(Box.createVerticalGlue());
+        skinPanel.add(userSkin);
+        skinPanel.add(Box.createVerticalStrut(12));
+        skinPanel.add(skinButtons);
+        skinPanel.add(Box.createVerticalGlue());
+
         add(infoPanel, BorderLayout.NORTH);
-        add(userSkin, BorderLayout.WEST);
+        add(skinPanel, BorderLayout.WEST);
         add(rightPanel, BorderLayout.CENTER);
 
         observe();
 
         accountsComboBox.setSelectedIndex(0);
+    }
+
+    private void addSkinButton(String text, String tooltip, Runnable action) {
+        JButton button = new JButton(text);
+        button.setToolTipText(tooltip);
+        button.setAlignmentX(Component.CENTER_ALIGNMENT);
+        button.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, button.getPreferredSize().height));
+        button.addActionListener(e -> action.run());
+        if (skinButtons.getComponentCount() != 0) {
+            skinButtons.add(Box.createVerticalStrut(6));
+        }
+        skinButtons.add(button);
+    }
+
+    private void editSkin() {
+        viewModel.editSkin();
+        refreshSkin();
+    }
+
+    private void changeSkin() {
+        viewModel.changeSkin();
+        refreshSkin();
+    }
+
+    private void reloadSkin() {
+        viewModel.updateSkin();
+        refreshSkin();
+    }
+
+    // TODO Have this done via listener
+    // To describe, userSkin icon should be reactive, not active.
+    private void refreshSkin() {
+        MicrosoftAccount account = viewModel.getSelectedAccount();
+        if (account != null) {
+            userSkin.setIcon(account.getMinecraftSkin());
+        }
     }
 
     /**
@@ -283,7 +334,10 @@ public class AccountsTab extends HierarchyPanel implements Tab {
         viewModel.onAccountSelected(account -> {
             if (account == null) {
                 deleteButton.setVisible(false);
+                skinButtons.setVisible(false);
                 userSkin.setIcon(SkinUtils.getDefaultSkin());
+                userSkin.setCursor(Cursor.getDefaultCursor());
+                userSkin.setToolTipText(null);
                 loginWithMicrosoftButton.setVisible(true);
                 refreshAccessTokenMenuItem.setVisible(false);
             } else {
@@ -292,7 +346,10 @@ public class AccountsTab extends HierarchyPanel implements Tab {
                 refreshAccessTokenMenuItem.setVisible(true);
 
                 deleteButton.setText(GetText.tr("Delete"));
+                skinButtons.setVisible(true);
                 userSkin.setIcon(account.getMinecraftSkin());
+                userSkin.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                userSkin.setToolTipText(GetText.tr("Click to edit your skin"));
             }
         });
         viewModel.onAccountsNamesChanged(accounts -> {
@@ -323,6 +380,7 @@ public class AccountsTab extends HierarchyPanel implements Tab {
     protected void onDestroy() {
         removeAll();
         userSkin = null;
+        skinButtons = null;
         accountsComboBox = null;
         deleteButton = null;
         loginWithMicrosoftButton = null;

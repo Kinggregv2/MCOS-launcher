@@ -25,6 +25,7 @@ import javax.annotation.Nullable;
 
 import com.atlauncher.data.MicrosoftAccount;
 import com.atlauncher.gui.dialogs.ChangeSkinDialog;
+import com.atlauncher.gui.dialogs.SkinEditorDialog;
 import com.atlauncher.managers.AccountManager;
 import com.atlauncher.network.Analytics;
 import com.atlauncher.network.analytics.AnalyticsEvent;
@@ -127,6 +128,16 @@ public class AccountsViewModel implements IAccountsViewModel {
         if (account != null) {
             ChangeSkinDialog changeSkinDialog = new ChangeSkinDialog(account);
             changeSkinDialog.setVisible(true);
+        }
+    }
+
+    @Override
+    public void editSkin() {
+        MicrosoftAccount account = getSelectedAccount();
+
+        if (account != null) {
+            Analytics.trackEvent(AnalyticsEvent.simpleEvent("account_edit_skin"));
+            new SkinEditorDialog(account).setVisible(true);
         }
     }
 

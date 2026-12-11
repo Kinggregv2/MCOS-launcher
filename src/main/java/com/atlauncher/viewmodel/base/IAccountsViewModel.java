@@ -81,6 +81,11 @@ public interface IAccountsViewModel {
     void changeSkin();
 
     /**
+     * Open the skin editor for the selected account
+     */
+    void editSkin();
+
+    /**
      * Update the skin of an account
      */
     void updateSkin();
