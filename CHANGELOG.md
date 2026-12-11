@@ -10,3 +10,6 @@ This changelog only contains the changes that are unreleased. For changes for in
 ### Fixes
 
 ### Misc
+
+- Linux icon now uses the logo version made for dark panels (white "Launcher" text)
+- New splash screen and default pack picture
