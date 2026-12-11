@@ -51,7 +51,6 @@ import com.atlauncher.gui.tabs.ServersTab;
 import com.atlauncher.gui.tabs.SettingsTab;
 import com.atlauncher.gui.tabs.Tab;
 import com.atlauncher.gui.tabs.accounts.AccountsTab;
-import com.atlauncher.gui.tabs.news.NewsTab;
 import com.atlauncher.gui.tabs.tools.ToolsTab;
 import com.atlauncher.managers.AccountManager;
 import com.atlauncher.managers.LogManager;
@@ -171,10 +170,7 @@ public final class LauncherFrame extends JFrame implements RelocalizationListene
         tabbedPane = new JTabbedPane(JTabbedPane.RIGHT);
         tabbedPane.setName("mainTabs");
 
-        PerformanceManager.start("newsTab");
-        NewsTab newsTab = new NewsTab();
-        this.tabs.put(UIConstants.LAUNCHER_NEWS_TAB, newsTab);
-        PerformanceManager.end("newsTab");
+        // MC OS: no News tab (it showed ATLauncher's news, from ATLauncher's servers)
 
         PerformanceManager.start("createPackTab");
         CreatePackTab createPackTab = new CreatePackTab();
@@ -222,13 +218,33 @@ public final class LauncherFrame extends JFrame implements RelocalizationListene
             this.tabbedPane.addTab(tab.getTitle(), (JPanel) tab);
         }
         tabbedPane.setOpaque(true);
-        tabbedPane.setSelectedIndex(App.settings.selectedTabOnStartup);
-        TabChangeManager.post(tabbedPane.getSelectedIndex());
+        tabbedPane.setSelectedIndex(positionOf(App.settings.selectedTabOnStartup));
+        TabChangeManager.post(selectedTab());
 
         tabbedPane.addChangeListener(e -> {
             Analytics.sendScreenView(((Tab) tabbedPane.getSelectedComponent()).getAnalyticsScreenViewName());
-            TabChangeManager.post(tabbedPane.getSelectedIndex());
+            TabChangeManager.post(selectedTab());
         });
+    }
+
+    /**
+     * MC OS: where a tab (one of UIConstants' LAUNCHER_*_TAB) is in the sidebar, now that some are left out.
+     * A left-out tab gives the Instances tab.
+     */
+    public int positionOf(int tab) {
+        Tab wanted = this.tabs.containsKey(tab) ? this.tabs.get(tab) : this.tabs.get(UIConstants.LAUNCHER_INSTANCES_TAB);
+        int position = tabbedPane.indexOfComponent((java.awt.Component) wanted);
+        return Math.max(position, 0);
+    }
+
+    /** MC OS: which tab (one of UIConstants' LAUNCHER_*_TAB) is selected. */
+    public int selectedTab() {
+        for (Map.Entry<Integer, Tab> entry : this.tabs.entrySet()) {
+            if (entry.getValue() == tabbedPane.getSelectedComponent()) {
+                return entry.getKey();
+            }
+        }
+        return tabbedPane.getSelectedIndex();
     }
 
     @Override

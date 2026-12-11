@@ -50,9 +50,7 @@ import com.atlauncher.gui.dialogs.ProgressDialog;
 import com.atlauncher.gui.tabs.PacksBrowserTab;
 import com.atlauncher.managers.AccountManager;
 import com.atlauncher.managers.ConfigManager;
-import com.atlauncher.managers.CurseForgeUpdateManager;
 import com.atlauncher.managers.DialogManager;
-import com.atlauncher.managers.FTBUpdateManager;
 import com.atlauncher.managers.InstanceManager;
 import com.atlauncher.managers.LWJGLManager;
 import com.atlauncher.managers.LogManager;
@@ -62,7 +60,6 @@ import com.atlauncher.managers.NewsManager;
 import com.atlauncher.managers.PackManager;
 import com.atlauncher.managers.PerformanceManager;
 import com.atlauncher.managers.ServerManager;
-import com.atlauncher.managers.TechnicModpackUpdateManager;
 import com.atlauncher.network.Analytics;
 import com.atlauncher.network.DownloadPool;
 import com.atlauncher.network.GraphqlClient;
@@ -106,7 +103,7 @@ public class Launcher {
 
         NewsManager.loadNews(); // Load the news
 
-        if (App.settings.enableAnalytics && ConfigManager.getConfigItem("useGraphqlLauncherLaunch", false)) {
+        if (false) { // MC OS: no launch statistics to ATLauncher
             App.TASKPOOL.execute(() -> GraphqlClient.mutate(new AddLauncherLaunchMutation(
                 AddLauncherLaunchInput.builder().version(Constants.VERSION.toStringForLogging())
                     .hash(Constants.VERSION.getSha1Revision().toString())
@@ -120,6 +117,7 @@ public class Launcher {
                     .build())));
         }
 
+        MinecraftManager.refreshMojangData(); // MC OS: version and Java lists straight from Mojang
         MinecraftManager.loadMinecraftVersions(); // Load info about the different Minecraft versions
         MinecraftManager.loadJavaRuntimes(); // Load info about the different java runtimes
         LWJGLManager.loadLWJGLVersions(); // Load info about the different LWJGL versions
@@ -260,6 +258,10 @@ public class Launcher {
      * This checks the servers files.json file and gets the files that the Launcher needs to have
      */
     private List<com.atlauncher.network.Download> getLauncherFiles() {
+        // MC OS: nothing is downloaded from ATLauncher's server; Mojang's lists come from refreshMojangData()
+        if (true) {
+            return null;
+        }
         if (this.launcherFiles == null) {
             java.lang.reflect.Type type = new TypeToken<List<DownloadableFile>>() {
             }.getType();
@@ -332,15 +334,7 @@ public class Launcher {
         }
 
         updateThread = new Thread(() -> {
-            if (InstanceManager.getInstances().stream().anyMatch(Instance::isFTBPack)) {
-                FTBUpdateManager.checkForUpdates();
-            }
-            if (InstanceManager.getInstances().stream().anyMatch(Instance::isCurseForgePack)) {
-                CurseForgeUpdateManager.checkForUpdates();
-            }
-            if (InstanceManager.getInstances().stream().anyMatch(Instance::isTechnicPack)) {
-                TechnicModpackUpdateManager.checkForUpdates();
-            }
+            // MC OS: only Modrinth (FTB, CurseForge and Technic aren't reachable)
             if (InstanceManager.getInstances().stream().anyMatch(Instance::isModrinthPack)) {
                 ModrinthModpackUpdateManager.checkForUpdates();
             }
@@ -357,6 +351,7 @@ public class Launcher {
             reloadLauncherData();
         }
 
+        MinecraftManager.refreshMojangData();
         MinecraftManager.loadMinecraftVersions(); // Load info about the different Minecraft versions
         MinecraftManager.loadJavaRuntimes(); // Load info about the different java runtimes
     }

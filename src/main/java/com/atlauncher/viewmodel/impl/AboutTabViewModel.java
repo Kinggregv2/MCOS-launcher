@@ -53,6 +53,9 @@ public class AboutTabViewModel implements IAboutTabViewModel {
     }
 
     private void onContributorsResponse(GetLauncherContributorsQuery.Data response) {
+        if (response == null || response.about() == null) {
+            return; // MC OS: the list came from ATLauncher's servers
+        }
         contributorsSubject.onNext(
             response.about()
                 .contributors()

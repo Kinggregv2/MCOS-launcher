@@ -31,12 +31,13 @@ import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
-import com.apollographql.apollo.ApolloClientAwarenessInterceptor;
 import com.atlauncher.constants.Constants;
 import com.atlauncher.interfaces.NetworkProgressable;
 import com.atlauncher.listener.ProgressListener;
 import com.atlauncher.network.DebugLoggingInterceptor;
 import com.atlauncher.network.ErrorReportingInterceptor;
+import com.atlauncher.network.LocalApi;
+import com.atlauncher.network.NetworkAllowlist;
 import com.atlauncher.network.UserAgentInterceptor;
 import com.atlauncher.utils.Java;
 import com.atlauncher.utils.OS;
@@ -74,6 +75,9 @@ public final class Network {
         Logger.getLogger(OkHttpClient.class.getName()).setLevel(Level.FINEST);
 
         OkHttpClient baseClient = new OkHttpClient.Builder()
+                // MC OS: only the servers on the allowlist, also when redirected
+                .addInterceptor(NetworkAllowlist.INSTANCE)
+                .addNetworkInterceptor(NetworkAllowlist.INSTANCE)
                 .protocols(Collections.singletonList(Protocol.HTTP_1_1))
                 .addNetworkInterceptor(new UserAgentInterceptor())
                 .addInterceptor(new DebugLoggingInterceptor())
@@ -85,10 +89,10 @@ public final class Network {
 
         CLIENT = baseClient;
 
-        GRAPHQL_CLIENT = baseClient.newBuilder()
-                .addInterceptor(
-                        new ApolloClientAwarenessInterceptor("Launcher", Constants.VERSION.toStringForLogging()))
-                .build();
+        // MC OS: GraphQL requests (made for ATLauncher's API) are answered inside the launcher, see LocalApi
+        OkHttpClient.Builder graphqlBuilder = baseClient.newBuilder();
+        graphqlBuilder.interceptors().add(0, LocalApi.INSTANCE);
+        GRAPHQL_CLIENT = graphqlBuilder.build();
 
         CACHED_CLIENT = baseClient.newBuilder().cache(CACHE).build();
     }

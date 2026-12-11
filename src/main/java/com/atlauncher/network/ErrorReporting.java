@@ -37,6 +37,10 @@ public final class ErrorReporting {
     public static boolean sentryInitialised = false;
 
     public static void enable() {
+        // MC OS: no crash reports are sent anywhere
+        if (true) {
+            return;
+        }
         if (!sentryInitialised) {
             Sentry.init(options -> {
                 options.setDsn(Constants.SENTRY_DSN);

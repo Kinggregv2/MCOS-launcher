@@ -110,7 +110,7 @@ public class LegacyForgeLoader implements Loader {
 
         this.downloadPath = FileSystem.LOADERS
                 .resolve("forge-" + this.minecraft + "-" + this.version + "-" + fileIdentifier + ".zip");
-        this.downloadUrl = Constants.DOWNLOAD_SERVER + "/maven/net/minecraftforge/forge/" + this.minecraft + "-"
+        this.downloadUrl = Constants.FORGE_MAVEN_BASE + "net/minecraftforge/forge/" + this.minecraft + "-"
                 + this.version + "/forge-" + this.minecraft + "-" + this.version + "-" + fileIdentifier + ".zip";
 
         if (metadata.containsKey(fileIdentifier + "Size")) {

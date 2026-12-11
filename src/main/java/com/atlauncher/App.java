@@ -1244,6 +1244,6 @@ public class App {
      * @param destination as defined in UIConstants
      */
     public static void navigate(int destination) {
-        App.launcherFrame.tabbedPane.setSelectedIndex(destination);
+        App.launcherFrame.tabbedPane.setSelectedIndex(App.launcherFrame.positionOf(destination));
     }
 }

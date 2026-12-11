@@ -1277,6 +1277,9 @@ public class Instance extends MinecraftVersion implements ModManagement {
     }
 
     public void addPlay(String version) {
+        if (true) {
+            return; // MC OS: no play statistics to ATLauncher
+        }
         GraphqlClient
             .mutateAndWait(
                 new AddPackActionMutation(AddPackActionInput.builder().packId(Integer.toString(
@@ -1285,6 +1288,9 @@ public class Instance extends MinecraftVersion implements ModManagement {
     }
 
     public void addTimePlayed(int time, String version) {
+        if (true) {
+            return; // MC OS: no play statistics to ATLauncher
+        }
         GraphqlClient
             .mutateAndWait(
                 new AddPackTimePlayedMutation(AddPackTimePlayedInput.builder().packId(Integer.toString(
