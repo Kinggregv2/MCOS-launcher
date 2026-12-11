@@ -23,7 +23,6 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.Reader;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -139,19 +138,20 @@ public class HttpUpdateSource implements UpdateSource {
     }
 
     private JsonElement request(String method, String url, JsonElement body) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        connection.setRequestMethod(method);
-        connection.setConnectTimeout(20000);
-        connection.setReadTimeout(30000);
-        connection.setRequestProperty("User-Agent", userAgent);
-        connection.setRequestProperty("Accept", "application/json");
-        if (body != null) {
-            connection.setDoOutput(true);
-            connection.setRequestProperty("Content-Type", "application/json");
-            try (OutputStream out = connection.getOutputStream()) {
-                out.write(GSON.toJson(body).getBytes(StandardCharsets.UTF_8));
+        HttpURLConnection connection = AllowedConnections.open(url, c -> {
+            c.setRequestMethod(method);
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", userAgent);
+            c.setRequestProperty("Accept", "application/json");
+            if (body != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream out = c.getOutputStream()) {
+                    out.write(GSON.toJson(body).getBytes(StandardCharsets.UTF_8));
+                }
             }
-        }
+        });
 
         int status = connection.getResponseCode();
         if (status / 100 != 2) {

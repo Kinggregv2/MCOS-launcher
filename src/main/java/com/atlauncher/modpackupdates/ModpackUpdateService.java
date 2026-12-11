@@ -20,7 +20,6 @@ package com.atlauncher.modpackupdates;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -219,10 +218,11 @@ public final class ModpackUpdateService {
     }
 
     private static void download(String url, Path to) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        connection.setRequestProperty("User-Agent", Network.USER_AGENT);
-        connection.setConnectTimeout(20000);
-        connection.setReadTimeout(60000);
+        HttpURLConnection connection = AllowedConnections.open(url, c -> {
+            c.setRequestProperty("User-Agent", Network.USER_AGENT);
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(60000);
+        });
         if (connection.getResponseCode() / 100 != 2) {
             throw new IOException("Downloading " + url + " failed with HTTP " + connection.getResponseCode());
         }
