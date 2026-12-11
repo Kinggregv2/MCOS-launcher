@@ -25,6 +25,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -32,6 +33,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
@@ -54,6 +56,7 @@ import com.atlauncher.gui.dialogs.InstanceSettingsDialog;
 import com.atlauncher.gui.dialogs.ProgressDialog;
 import com.atlauncher.managers.AccountManager;
 import com.atlauncher.managers.ConfigManager;
+import com.atlauncher.modpackupdates.ModpackUpdateDialog;
 import com.atlauncher.managers.DialogManager;
 import com.atlauncher.managers.InstanceManager;
 import com.atlauncher.network.Analytics;
@@ -326,6 +329,22 @@ public class InstanceCard extends CollapsiblePanel {
     }
 
     private void setupEditInstanceButton() {
+        JCheckBoxMenuItem autoUpdateMenuItem = new JCheckBoxMenuItem(GetText.tr("Update Automatically"),
+                instance.isAutoUpdatable());
+        autoUpdateMenuItem.setToolTipText(GetText.tr(
+                "Let MC OS update this modpack, also from MC-OS Update: to newer mods, and to a newer Minecraft "
+                        + "version once every mod and pack in it supports one"));
+        autoUpdateMenuItem.addActionListener(e -> {
+            instance.launcher.autoUpdate = autoUpdateMenuItem.isSelected();
+            instance.save();
+        });
+        editInstancePopupMenu.add(autoUpdateMenuItem);
+
+        JMenuItem updateModpackMenuItem = new JMenuItem(GetText.tr("Check For Modpack Updates"));
+        updateModpackMenuItem.addActionListener(e -> ModpackUpdateDialog.show(Collections.singletonList(instance)));
+        editInstancePopupMenu.add(updateModpackMenuItem);
+        editInstancePopupMenu.addSeparator();
+
         editInstancePopupMenu.add(reinstallMenuItem);
         editInstancePopupMenu.add(cloneMenuItem);
         editInstancePopupMenu.add(renameMenuItem);

@@ -107,6 +107,12 @@ public class InstanceLauncher {
     public boolean ignoreAllUpdates = false;
     public boolean vanillaInstance = false;
 
+    /**
+     * If MC OS may update this modpack automatically (also from MC-OS Update). Null means the default: on for Fabric
+     * modpacks, off for the rest.
+     */
+    public Boolean autoUpdate = null;
+
     public Instant lastPlayed = null;
     public Long numPlays = null;
 

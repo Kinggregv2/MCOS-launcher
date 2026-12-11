@@ -215,6 +215,11 @@ public class App {
     public static boolean closeLauncher = false;
 
     /**
+     * If the launcher was only started to update modpacks (by MC-OS Update), so should close once that's done.
+     */
+    public static boolean modpackUpdateOnly = false;
+
+    /**
      * This sets a pack code to be added to the launcher on startup.
      */
     public static String packCodeToAdd = null;
@@ -437,6 +442,15 @@ public class App {
             launcherFrame = new LauncherFrame(openLauncher);
             ss.close();
         });
+
+        // let MC-OS Update (and other programs on this computer) ask for modpack updates
+        com.atlauncher.modpackupdates.LauncherIpc.start(FileSystem.CONFIGS, () -> {
+            if (modpackUpdateOnly) {
+                LogManager.info("Modpacks updated, closing as the launcher was only opened for that");
+                System.exit(0);
+            }
+        });
+        com.atlauncher.modpackupdates.McosIntegration.registerUpdateProvider();
     }
 
     private static void checkIfNeedToUpdateBundledJre() {
@@ -1051,6 +1065,8 @@ public class App {
                 "This forces the launcher to not check for a launcher update. It can be enabled with the below command line argument.")
             .withOptionalArg().ofType(Boolean.class);
         parser.accepts("no-console", "If the console shouldn't be shown.").withOptionalArg().ofType(Boolean.class);
+        parser.accepts("modpack-update-only",
+            "If the launcher was only opened to update modpacks, and should close once that's done.");
         parser.accepts("close-launcher", "If the launcher should be closed after launching an instance.")
             .withOptionalArg().ofType(Boolean.class);
         parser.accepts("debug", "If debug logging should be enabled.").withOptionalArg().ofType(Boolean.class);
@@ -1179,6 +1195,8 @@ public class App {
         if (noConsole) {
             LogManager.debug("Not showing console!");
         }
+
+        modpackUpdateOnly = options.has("modpack-update-only");
 
         closeLauncher = options.has("close-launcher");
         if (closeLauncher) {

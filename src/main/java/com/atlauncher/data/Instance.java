@@ -2292,6 +2292,11 @@ public class Instance extends MinecraftVersion implements ModManagement {
         return launcher.technicModpack != null && launcher.technicModpack.solder != null;
     }
 
+    public boolean isAutoUpdatable() {
+        return com.atlauncher.modpackupdates.InstanceSnapshot.isAutoUpdatable(launcher.autoUpdate,
+            launcher.loaderVersion == null ? null : launcher.loaderVersion.type);
+    }
+
     public boolean isVanillaInstance() {
         return launcher.vanillaInstance;
     }
