@@ -34,7 +34,10 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractAction;
@@ -103,7 +106,7 @@ public class SkinEditorDialog extends JDialog {
     private JButton redoButton;
     private JComboBox<String> modelType;
     private JLabel status;
-    private final JToggleButton[] toolButtons = new JToggleButton[Tool.values().length];
+    private final Map<Tool, JToggleButton> toolButtons = new EnumMap<>(Tool.class);
 
     private Tool tool = Tool.PENCIL;
     private Color colour = new Color(0xFF1976D2, true);
@@ -248,7 +251,7 @@ public class SkinEditorDialog extends JDialog {
                 GetText.tr("Fill an area of the same colour on one side of a body part (G)"));
         addTool(toolBar, group, Tool.PICKER, GetText.tr("Pick Colour"),
                 GetText.tr("Take the colour of a pixel (I)"));
-        toolButtons[Tool.PENCIL.ordinal()].setSelected(true);
+        toolButtons.get(Tool.PENCIL).setSelected(true);
 
         toolBar.addSeparator(new Dimension(16, 0));
 
@@ -291,7 +294,7 @@ public class SkinEditorDialog extends JDialog {
         button.addActionListener(e -> tool = value);
         group.add(button);
         toolBar.add(button);
-        toolButtons[value.ordinal()] = button;
+        toolButtons.put(value, button);
     }
 
     private JComponent buildSidePanel() {
@@ -478,7 +481,7 @@ public class SkinEditorDialog extends JDialog {
 
     private void selectTool(Tool value) {
         tool = value;
-        toolButtons[value.ordinal()].setSelected(true);
+        toolButtons.get(value).setSelected(true);
     }
 
     private void setColour(Color value) {
@@ -561,7 +564,7 @@ public class SkinEditorDialog extends JDialog {
         }
 
         File file = chooser.getSelectedFile();
-        if (!file.getName().toLowerCase().endsWith(".png")) {
+        if (!file.getName().toLowerCase(Locale.ENGLISH).endsWith(".png")) {
             file = new File(file.getParentFile(), file.getName() + ".png");
         }
 
