@@ -417,10 +417,11 @@ public class SkinEditorDialog extends JDialog {
         saveButton.addActionListener(e -> saveAs());
         buttons.add(saveButton);
 
-        // offline accounts can't upload skins, they can only be saved to a file
-        if (account != null && !account.offline) {
+        if (account != null) {
             JButton uploadButton = new JButton(GetText.tr("Use This Skin"));
-            uploadButton.setToolTipText(GetText.tr("Upload this skin to {0}", account.minecraftUsername));
+            uploadButton.setToolTipText(account.offline
+                    ? GetText.tr("Use this skin for {0} (only you will see it in game)", account.minecraftUsername)
+                    : GetText.tr("Upload this skin to {0}", account.minecraftUsername));
             uploadButton.addActionListener(e -> upload());
             buttons.add(uploadButton);
         }
@@ -590,6 +591,11 @@ public class SkinEditorDialog extends JDialog {
     }
 
     private void upload() {
+        if (account.offline) {
+            useForOfflineAccount();
+            return;
+        }
+
         File file = FileSystem.TEMP.resolve("skin-editor-upload.png").toFile();
         try {
             FileUtils.createDirectory(FileSystem.TEMP);
@@ -624,6 +630,28 @@ public class SkinEditorDialog extends JDialog {
 
         DialogManager.okDialog().setParent(this).setTitle(GetText.tr("Skin Updated"))
                 .setContent(GetText.tr("Your skin has been updated. It can take a minute to show up in game."))
+                .setType(DialogManager.INFO).show();
+    }
+
+    private void useForOfflineAccount() {
+        File file = FileSystem.TEMP.resolve("skin-editor-offline.png").toFile();
+        try {
+            FileUtils.createDirectory(FileSystem.TEMP);
+            model.save(file);
+            account.setOfflineSkin(file, model.isSlim());
+        } catch (IOException e) {
+            LogManager.logStackTrace("Failed to set offline account skin", e);
+            DialogManager.okDialog().setParent(this).setTitle(GetText.tr("Error"))
+                    .setContent(GetText.tr("The skin couldn't be saved. Please check the logs and try again."))
+                    .setType(DialogManager.ERROR).show();
+            return;
+        }
+
+        model.setDirty(false);
+        modelChanged();
+
+        DialogManager.okDialog().setParent(this).setTitle(GetText.tr("Skin Updated"))
+                .setContent(GetText.tr("Your skin has been updated. You'll see it the next time you start the game."))
                 .setType(DialogManager.INFO).show();
     }
 

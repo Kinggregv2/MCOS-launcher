@@ -36,7 +36,7 @@ public class OfflineAccountTest {
         assertEquals("Notch", account.minecraftUsername);
         // the UUID Minecraft itself gives an offline player called Notch
         assertEquals(UUID.fromString("b50ad385-829d-3141-a216-7e7d7539ba7f"), account.getRealUUID());
-        assertEquals("legacy", account.getUserType());
+        assertEquals("msa", account.getUserType());
         assertEquals(32, account.getAccessToken().length());
         assertNotEquals(account.getAccessToken(), MicrosoftAccount.createOffline("Notch").getAccessToken());
         assertTrue(account.ensureAccessTokenValid());

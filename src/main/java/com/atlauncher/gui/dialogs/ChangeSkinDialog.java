@@ -190,6 +190,17 @@ public class ChangeSkinDialog extends JDialog {
         uploadButton.addActionListener(e -> {
             ProgressDialog<Boolean> progressDialog = new ProgressDialog<>(GetText.tr("Updating Skin"), 0,
                 GetText.tr("Updating Skin"));
+            if (account.offline) {
+                try {
+                    account.setOfflineSkin(selectedSkinFile,
+                        "slim".equals(((ComboItem<String>) (skinType.getSelectedItem())).getValue()));
+                } catch (IOException err) {
+                    LogManager.logStackTrace("Error setting offline account skin", err);
+                }
+                close();
+                return;
+            }
+
             progressDialog.addThread(new Thread(() -> {
                 account.changeSkinPreCheck();
                 progressDialog.setReturnValue(MojangAPIUtils.uploadSkin(account, selectedSkinFile,

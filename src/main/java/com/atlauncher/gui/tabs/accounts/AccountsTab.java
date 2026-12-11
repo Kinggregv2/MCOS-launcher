@@ -66,7 +66,6 @@ public class AccountsTab extends HierarchyPanel implements Tab {
 
     private JLabel userSkin;
     private JPanel skinButtons;
-    private JButton uploadSkinButton;
     private JButton reloadSkinButton;
     private JComboBox<ComboItem<String>> accountsComboBox;
     private JButton deleteButton;
@@ -90,8 +89,8 @@ public class AccountsTab extends HierarchyPanel implements Tab {
 
         JEditorPane infoTextPane = new JEditorPane("text/html", new HTMLBuilder().center().text(GetText.tr(
                 "Add an offline account with any player name to play. Offline accounts can play singleplayer, LAN and "
-                    + "servers running in offline mode.<br><br>Signing in with Microsoft lets you play on online "
-                    + "servers and use your own skin in game."))
+                    + "servers running in offline mode, and you'll see your own skin in game.<br><br>Signing in "
+                    + "with Microsoft lets you play on online servers and lets everyone see your skin."))
             .build());
         infoTextPane.setEditable(false);
         infoTextPane.setFocusable(false);
@@ -228,7 +227,7 @@ public class AccountsTab extends HierarchyPanel implements Tab {
         skinButtons.setVisible(false);
         addSkinButton(GetText.tr("Edit Skin"), GetText.tr("Paint your skin in the built in 3D skin editor"),
             this::editSkin);
-        uploadSkinButton = addSkinButton(GetText.tr("Upload Skin File"),
+        addSkinButton(GetText.tr("Upload Skin File"),
             GetText.tr("Use a skin .png file you already have"), this::changeSkin);
         reloadSkinButton = addSkinButton(GetText.tr("Reload Skin"), GetText.tr("Download your current skin again"),
             this::reloadSkin);
@@ -397,9 +396,7 @@ public class AccountsTab extends HierarchyPanel implements Tab {
                 // offline accounts have no Microsoft login, so can't upload or download skins
                 refreshAccessTokenMenuItem.setVisible(!account.offline);
                 updateUsername.setVisible(!account.offline);
-                changeSkin.setVisible(!account.offline);
                 updateSkin.setVisible(!account.offline);
-                uploadSkinButton.setVisible(!account.offline);
                 reloadSkinButton.setVisible(!account.offline);
 
                 deleteButton.setText(GetText.tr("Delete"));
@@ -443,7 +440,6 @@ public class AccountsTab extends HierarchyPanel implements Tab {
         loginWithMicrosoftButton = null;
         addOfflineAccountButton = null;
         updateUsername = null;
-        uploadSkinButton = null;
         reloadSkinButton = null;
         refreshAccessTokenMenuItem = null;
         updateSkin = null;

@@ -77,7 +77,26 @@ public final class MicrosoftAccount extends AbstractAccount {
      */
     public boolean offline;
 
+    /**
+     * Offline accounts only: if the skin in the skins folder was picked by the user (rather than the default one), and
+     * if it uses slim arms. Custom skins are shown in game through the launcher's local skin server.
+     */
+    public boolean customSkin;
+    public boolean skinSlim;
+
     private MicrosoftAccount() {
+    }
+
+    /**
+     * Sets the custom skin of an offline account by copying the given png into the skins folder.
+     */
+    public void setOfflineSkin(java.io.File png, boolean slim) throws IOException {
+        java.nio.file.Path target = com.atlauncher.FileSystem.SKINS.resolve(getUUIDNoDashes() + ".png");
+        java.nio.file.Files.createDirectories(target.getParent());
+        java.nio.file.Files.copy(png.toPath(), target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        this.customSkin = true;
+        this.skinSlim = slim;
+        AccountManager.saveAccounts();
     }
 
     /**
@@ -126,7 +145,8 @@ public final class MicrosoftAccount extends AbstractAccount {
 
     @Override
     public String getUserType() {
-        return offline ? "legacy" : "msa";
+        // offline accounts use msa too, as newer Minecraft versions no longer know the old "legacy" type
+        return "msa";
     }
 
     @Override

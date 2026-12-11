@@ -42,6 +42,7 @@ import com.atlauncher.data.minecraft.Library;
 import com.atlauncher.data.minecraft.LoggingClient;
 import com.atlauncher.managers.LWJGLManager;
 import com.atlauncher.managers.LogManager;
+import com.atlauncher.network.offlineskins.OfflineSkins;
 import com.atlauncher.network.ErrorReporting;
 import com.atlauncher.utils.Java;
 import com.atlauncher.utils.OS;
@@ -382,6 +383,11 @@ public class MCLauncher {
         // if lwjglNativesTempDir isn't null we need to pass the lwjgl librarypath
         if (lwjglNativesTempDir != null) {
             arguments.add("-Dorg.lwjgl.librarypath=" + lwjglNativesTempDir.toAbsolutePath().toString());
+        }
+
+        // lets offline accounts see their custom skin
+        if (!instance.usesLegacyLaunch()) {
+            arguments.addAll(OfflineSkins.getJvmArguments(account));
         }
 
         // if there's no classpath already, then add it (for older versions)
