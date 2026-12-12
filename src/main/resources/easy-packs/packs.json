@@ -1,0 +1,90 @@
+{
+    "formatVersion": 1,
+    "categories": [
+        { "id": "building", "name": "Building", "description": "Build big things faster" },
+        { "id": "pvp", "name": "PvP", "description": "Fight other players, smooth and fast" },
+        { "id": "technical", "name": "Technical Minecraft", "description": "Redstone, farms and how the game works" },
+        { "id": "survival", "name": "Survival", "description": "Classic survival with a few helpers" }
+    ],
+    "packs": [
+        {
+            "id": "building",
+            "name": "Building",
+            "description": "WorldEdit and Litematica for big builds, plus performance mods.",
+            "category": "building",
+            "priority": 1,
+            "loader": "fabric",
+            "mods": [
+                { "id": "1u6JkXh5", "name": "WorldEdit" },
+                { "id": "bEpr0Arc", "name": "Litematica" },
+                { "id": "AANobbMI", "name": "Sodium" },
+                { "id": "gvQqBUqZ", "name": "Lithium", "optional": true },
+                { "id": "mOgUt4GM", "name": "Mod Menu", "optional": true }
+            ]
+        },
+        {
+            "id": "building-lite",
+            "name": "Building (without WorldEdit)",
+            "description": "Litematica for big builds, plus performance mods.",
+            "category": "building",
+            "priority": 2,
+            "loader": "fabric",
+            "mods": [
+                { "id": "bEpr0Arc", "name": "Litematica" },
+                { "id": "AANobbMI", "name": "Sodium" },
+                { "id": "gvQqBUqZ", "name": "Lithium", "optional": true },
+                { "id": "mOgUt4GM", "name": "Mod Menu", "optional": true }
+            ]
+        },
+        {
+            "id": "pvp",
+            "name": "PvP",
+            "description": "High frame rate and zoom for fighting.",
+            "category": "pvp",
+            "priority": 1,
+            "loader": "fabric",
+            "mods": [
+                { "id": "AANobbMI", "name": "Sodium" },
+                { "id": "5ZwdcRci", "name": "ImmediatelyFast" },
+                { "id": "w7ThoJFB", "name": "Zoomify" },
+                { "id": "NNAgCjsB", "name": "Entity Culling", "optional": true },
+                { "id": "gvQqBUqZ", "name": "Lithium", "optional": true },
+                { "id": "mOgUt4GM", "name": "Mod Menu", "optional": true }
+            ]
+        },
+        {
+            "id": "technical",
+            "name": "Technical Minecraft",
+            "description": "Carpet, Tweakeroo, MiniHUD and Litematica.",
+            "category": "technical",
+            "priority": 1,
+            "loader": "fabric",
+            "mods": [
+                { "id": "TQTTVgYE", "name": "Carpet" },
+                { "id": "t5wuYk45", "name": "Tweakeroo" },
+                { "id": "UMxybHE8", "name": "MiniHUD" },
+                { "id": "bEpr0Arc", "name": "Litematica" },
+                { "id": "AANobbMI", "name": "Sodium", "optional": true },
+                { "id": "mOgUt4GM", "name": "Mod Menu", "optional": true }
+            ]
+        },
+        {
+            "id": "survival",
+            "name": "Survival",
+            "description": "Minimap, world map, block info and food info.",
+            "category": "survival",
+            "priority": 1,
+            "loader": "fabric",
+            "mods": [
+                { "id": "1bokaNcj", "name": "Xaero's Minimap" },
+                { "id": "NcUtCpym", "name": "Xaero's World Map" },
+                { "id": "nvQzSEkH", "name": "Jade" },
+                { "id": "EsAfCjCV", "name": "AppleSkin" },
+                { "id": "AANobbMI", "name": "Sodium" },
+                { "id": "aC3cM3Vq", "name": "Mouse Tweaks", "optional": true },
+                { "id": "gvQqBUqZ", "name": "Lithium", "optional": true },
+                { "id": "mOgUt4GM", "name": "Mod Menu", "optional": true }
+            ]
+        }
+    ]
+}

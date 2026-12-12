@@ -44,7 +44,7 @@ import com.atlauncher.evnt.manager.TabChangeManager;
 import com.atlauncher.gui.components.LauncherBottomBar;
 import com.atlauncher.gui.dialogs.InstanceInstallerDialog;
 import com.atlauncher.gui.tabs.AboutTab;
-import com.atlauncher.gui.tabs.CreatePackTab;
+import com.atlauncher.gui.tabs.CreatePackChooserTab;
 import com.atlauncher.gui.tabs.InstancesTab;
 import com.atlauncher.gui.tabs.PacksBrowserTab;
 import com.atlauncher.gui.tabs.ServersTab;
@@ -173,7 +173,8 @@ public final class LauncherFrame extends JFrame implements RelocalizationListene
         // MC OS: no News tab (it showed ATLauncher's news, from ATLauncher's servers)
 
         PerformanceManager.start("createPackTab");
-        CreatePackTab createPackTab = new CreatePackTab();
+        // MC OS: Create Pack first offers Easy setup (ready made packs) or Advanced setup (the instance creator)
+        CreatePackChooserTab createPackTab = new CreatePackChooserTab();
         this.tabs.put(UIConstants.LAUNCHER_CREATE_PACK_TAB, createPackTab);
         PerformanceManager.end("createPackTab");
 
