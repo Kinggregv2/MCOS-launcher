@@ -27,6 +27,8 @@ import java.util.stream.Collectors;
  */
 public class EasyPackList {
     public int formatVersion = 1;
+    /** mods every pack gets on top of its own (a pack listing the same mod overrides the default) */
+    public List<EasyPackMod> defaults = new ArrayList<>();
     public List<Category> categories = new ArrayList<>();
     public List<EasyPack> packs = new ArrayList<>();
 
@@ -75,10 +77,33 @@ public class EasyPackList {
         public boolean allowBeta = false;
     }
 
+    /**
+     * @return the category's packs in priority order, each with the default mods added
+     */
     public List<EasyPack> packsIn(String categoryId) {
         return packs.stream().filter(p -> categoryId.equalsIgnoreCase(p.category))
                 .sorted(Comparator.comparingInt((EasyPack p) -> p.priority == null ? Integer.MAX_VALUE : p.priority))
+                .map(this::withDefaults)
                 .collect(Collectors.toList());
+    }
+
+    private EasyPack withDefaults(EasyPack pack) {
+        EasyPack copy = new EasyPack();
+        copy.id = pack.id;
+        copy.name = pack.name;
+        copy.description = pack.description;
+        copy.category = pack.category;
+        copy.priority = pack.priority;
+        copy.loader = pack.loader;
+        copy.mods = new ArrayList<>(pack.mods == null ? new ArrayList<>() : pack.mods);
+        if (defaults != null) {
+            for (EasyPackMod mod : defaults) {
+                if (mod.id != null && copy.mods.stream().noneMatch(m -> mod.id.equalsIgnoreCase(m.id))) {
+                    copy.mods.add(mod);
+                }
+            }
+        }
+        return copy;
     }
 
     /**
@@ -93,6 +118,9 @@ public class EasyPackList {
             problems.add("no packs");
             return problems;
         }
+        if (defaults != null && defaults.stream().anyMatch(m -> m.id == null || m.id.trim().isEmpty())) {
+            problems.add("a default mod has no id");
+        }
         for (EasyPack pack : packs) {
             String name = pack.id == null ? "a pack" : pack.id;
             if (pack.id == null || pack.id.trim().isEmpty()) {
@@ -105,10 +133,10 @@ public class EasyPackList {
             if (!pack.getLoader().equals("fabric") && !pack.getLoader().equals("quilt")) {
                 problems.add(name + ": loader must be fabric or quilt");
             }
-            if (pack.mods == null || pack.requiredMods().isEmpty()) {
-                problems.add(name + ": needs at least one mod that isn't optional");
-            } else if (pack.mods.stream().anyMatch(m -> m.id == null || m.id.trim().isEmpty())) {
+            if (pack.mods != null && pack.mods.stream().anyMatch(m -> m.id == null || m.id.trim().isEmpty())) {
                 problems.add(name + ": a mod has no id");
+            } else if (withDefaults(pack).requiredMods().isEmpty()) {
+                problems.add(name + ": needs at least one mod that isn't optional (counting the defaults)");
             }
         }
         return problems;

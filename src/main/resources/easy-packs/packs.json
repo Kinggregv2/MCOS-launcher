@@ -1,5 +1,45 @@
 {
     "formatVersion": 1,
+    "defaults": [
+        { "id": "zV5r3pPn", "name": "3D Skin Layers" },
+        { "id": "4I1XuqiY", "name": "Entity Model Features" },
+        { "id": "BVzZfTc1", "name": "Entity Texture Features" },
+        { "id": "EsAfCjCV", "name": "AppleSkin" },
+        { "id": "lhGA9TYQ", "name": "Architectury API", "optional": true },
+        { "id": "Wb5oqrBJ", "name": "Chat Heads" },
+        { "id": "Wnxd13zP", "name": "Clumps" },
+        { "id": "1IjD5062", "name": "Continuity" },
+        { "id": "xv94TkTM", "name": "Controlling" },
+        { "id": "OsZiaDHq", "name": "CreativeCore", "optional": true },
+        { "id": "LQ3K71Q1", "name": "Dynamic FPS" },
+        { "id": "NNAgCjsB", "name": "Entity Culling" },
+        { "id": "P7dR8mSH", "name": "Fabric API" },
+        { "id": "Ha28R6CL", "name": "Fabric Language Kotlin", "optional": true },
+        { "id": "x1hIzbuY", "name": "FastQuit" },
+        { "id": "uXXizFIs", "name": "FerriteCore" },
+        { "id": "4das1Fjq", "name": "Flashback" },
+        { "id": "wdLuzzEP", "name": "Gamma Utils" },
+        { "id": "8BmcQJ2H", "name": "GeckoLib", "optional": true },
+        { "id": "5ZwdcRci", "name": "ImmediatelyFast" },
+        { "id": "YL57xq9U", "name": "Iris Shaders" },
+        { "id": "gvQqBUqZ", "name": "Lithium" },
+        { "id": "mOgUt4GM", "name": "Mod Menu" },
+        { "id": "aC3cM3Vq", "name": "Mouse Tweaks" },
+        { "id": "qQyHxfxd", "name": "No Chat Reports" },
+        { "id": "z440MEwJ", "name": "No Chat Restrictions" },
+        { "id": "6xKUDQcB", "name": "No Resource Pack Warnings" },
+        { "id": "fuuu3xnx", "name": "Searchables" },
+        { "id": "HfLFMeJe", "name": "Shield Fixes" },
+        { "id": "2M01OLQq", "name": "Shulker Box Tooltip" },
+        { "id": "9eGKb6K1", "name": "Simple Voice Chat" },
+        { "id": "AANobbMI", "name": "Sodium" },
+        { "id": "PtjYWJkn", "name": "Sodium Extra" },
+        { "id": "wF189hn9", "name": "Uku's Armor HUD" },
+        { "id": "Y8uFrUil", "name": "ukulib", "optional": true },
+        { "id": "7P86n6Vg", "name": "WalksyLib", "optional": true },
+        { "id": "1bokaNcj", "name": "Xaero's Minimap" },
+        { "id": "NcUtCpym", "name": "Xaero's World Map" }
+    ],
     "categories": [
         { "id": "building", "name": "Building", "description": "Build big things faster" },
         { "id": "pvp", "name": "PvP", "description": "Fight other players, smooth and fast" },
@@ -16,10 +56,7 @@
             "loader": "fabric",
             "mods": [
                 { "id": "1u6JkXh5", "name": "WorldEdit" },
-                { "id": "bEpr0Arc", "name": "Litematica" },
-                { "id": "AANobbMI", "name": "Sodium" },
-                { "id": "gvQqBUqZ", "name": "Lithium", "optional": true },
-                { "id": "mOgUt4GM", "name": "Mod Menu", "optional": true }
+                { "id": "bEpr0Arc", "name": "Litematica" }
             ]
         },
         {
@@ -30,10 +67,7 @@
             "priority": 2,
             "loader": "fabric",
             "mods": [
-                { "id": "bEpr0Arc", "name": "Litematica" },
-                { "id": "AANobbMI", "name": "Sodium" },
-                { "id": "gvQqBUqZ", "name": "Lithium", "optional": true },
-                { "id": "mOgUt4GM", "name": "Mod Menu", "optional": true }
+                { "id": "bEpr0Arc", "name": "Litematica" }
             ]
         },
         {
@@ -44,12 +78,7 @@
             "priority": 1,
             "loader": "fabric",
             "mods": [
-                { "id": "AANobbMI", "name": "Sodium" },
-                { "id": "5ZwdcRci", "name": "ImmediatelyFast" },
-                { "id": "w7ThoJFB", "name": "Zoomify" },
-                { "id": "NNAgCjsB", "name": "Entity Culling", "optional": true },
-                { "id": "gvQqBUqZ", "name": "Lithium", "optional": true },
-                { "id": "mOgUt4GM", "name": "Mod Menu", "optional": true }
+                { "id": "w7ThoJFB", "name": "Zoomify" }
             ]
         },
         {
@@ -63,9 +92,7 @@
                 { "id": "TQTTVgYE", "name": "Carpet" },
                 { "id": "t5wuYk45", "name": "Tweakeroo" },
                 { "id": "UMxybHE8", "name": "MiniHUD" },
-                { "id": "bEpr0Arc", "name": "Litematica" },
-                { "id": "AANobbMI", "name": "Sodium", "optional": true },
-                { "id": "mOgUt4GM", "name": "Mod Menu", "optional": true }
+                { "id": "bEpr0Arc", "name": "Litematica" }
             ]
         },
         {
@@ -76,14 +103,7 @@
             "priority": 1,
             "loader": "fabric",
             "mods": [
-                { "id": "1bokaNcj", "name": "Xaero's Minimap" },
-                { "id": "NcUtCpym", "name": "Xaero's World Map" },
-                { "id": "nvQzSEkH", "name": "Jade" },
-                { "id": "EsAfCjCV", "name": "AppleSkin" },
-                { "id": "AANobbMI", "name": "Sodium" },
-                { "id": "aC3cM3Vq", "name": "Mouse Tweaks", "optional": true },
-                { "id": "gvQqBUqZ", "name": "Lithium", "optional": true },
-                { "id": "mOgUt4GM", "name": "Mod Menu", "optional": true }
+                { "id": "nvQzSEkH", "name": "Jade" }
             ]
         }
     ]

@@ -4,6 +4,18 @@
 repository's `main` branch every time someone opens easy setup, so a change here reaches everyone without a launcher
 update. A copy is also built into the launcher for when it's offline.
 
+## Default mods
+
+`defaults` lists mods that every pack gets on top of its own `mods`. They count like a pack's own mods: a default
+that isn't `"optional": true` must have a release for a Minecraft version before any pack can use that version. If a
+pack lists the same mod itself, the pack's entry (and its `optional` setting) wins.
+
+Libraries that are only there because another mod needs them (Architectury API, GeckoLib, and so on) can be marked
+optional: they're still installed when a mod needs them.
+
+Multi Keybinds and Keybind Profiles aren't in this list: the launcher's Minecraft updater adds them to every Fabric
+and Quilt instance itself.
+
 ## Categories
 
 Each category is one button on the "What do you like to do?" screen.

@@ -240,6 +240,30 @@ public class EasyPackResolverTest {
     }
 
     @Test
+    public void defaultModsCountForEveryPack() throws Exception {
+        FakeSource source = new FakeSource();
+        source.add("a", "a1", ModrinthChannel.RELEASE, "2026-01-01T00:00:00Z", "26.3", "26.4");
+        source.add("base", "base1", ModrinthChannel.RELEASE, "2026-01-01T00:00:00Z", "26.3");
+        source.add("lib", "lib1", ModrinthChannel.RELEASE, "2026-01-01T00:00:00Z", "26.4");
+
+        EasyPackList list = new EasyPackList();
+        EasyPackList.Category category = new EasyPackList.Category();
+        category.id = "building";
+        list.categories.add(category);
+        list.packs.add(pack("p", 1, "a"));
+        list.defaults.add(pack("d", 1, "base", "?lib").mods.get(0));
+        list.defaults.add(pack("d", 1, "base", "?lib").mods.get(1));
+        assertTrue(list.problems().isEmpty(), String.join("; ", list.problems()));
+
+        EasyPackResolver resolver = new EasyPackResolver(source);
+        List<EasyPackList.EasyPack> packs = list.packsIn("building");
+        assertEquals(3, packs.get(0).mods.size());
+        // the required default holds the pack at 26.3; the original pack is left as it was
+        assertEquals("26.3", resolver.automatic(resolver.options(packs, MINECRAFT)).minecraftVersion);
+        assertEquals(1, list.packs.get(0).mods.size());
+    }
+
+    @Test
     public void builtInListIsValid() throws Exception {
         try (InputStreamReader reader = new InputStreamReader(
                 EasyPackResolverTest.class.getResourceAsStream("/easy-packs/packs.json"), StandardCharsets.UTF_8)) {
