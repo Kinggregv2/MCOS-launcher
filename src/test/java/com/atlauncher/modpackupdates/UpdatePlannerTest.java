@@ -30,6 +30,9 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 public class UpdatePlannerTest {
     /** Fake Modrinth: which Minecraft versions each mod (by current hash) has a version for. */
     private static class FakeSource implements UpdateSource {
@@ -60,6 +63,28 @@ public class UpdatePlannerTest {
         public boolean fabricSupports(String minecraftVersion) {
             return fabricVersions.contains(minecraftVersion);
         }
+
+        @Override
+        public ModrinthFileVersion newestProjectVersion(String projectId, List<String> loaders,
+                String minecraftVersion) {
+            return new ModrinthFileVersion("v-" + projectId, projectId, minecraftVersion,
+                    projectId + "-" + minecraftVersion + ".jar", "https://cdn.modrinth.com/" + projectId,
+                    projectId + minecraftVersion);
+        }
+    }
+
+    /** Multi Keybinds built for 1.21.11 and 1.21.12 (not 26.1), needing Fabric API. */
+    private static KeybindBuilds keybinds() {
+        JsonObject manifest = JsonParser.parseString("{\"mod_version\":\"1.2.0\",\"builds\":["
+                + build("1.21.11") + "," + build("1.21.12") + "]}").getAsJsonObject();
+        return KeybindBuilds.parse(manifest);
+    }
+
+    private static String build(String minecraft) {
+        return "{\"minecraft\":\"" + minecraft + "\",\"loader\":\"fabric\",\"files\":["
+                + "{\"name\":\"multi-keybinds-1.2.0+" + minecraft + "-fabric.jar\",\"sha512\":\"aa\"},"
+                + "{\"name\":\"keybind-profiles-1.2.0+" + minecraft + "-fabric.jar\",\"sha512\":\"bb\"}],"
+                + "\"modrinth_requires\":[\"P7dR8mSH\"]}";
     }
 
     private static InstanceSnapshot fabricPack(String... hashes) {
@@ -137,5 +162,65 @@ public class UpdatePlannerTest {
         assertFalse(InstanceSnapshot.isAutoUpdatable(null, null));
         assertTrue(InstanceSnapshot.isAutoUpdatable(true, "Forge"));
         assertFalse(InstanceSnapshot.isAutoUpdatable(false, "Fabric"));
+    }
+
+    @Test
+    public void addsMultiKeybindsAndWaitsForItsBuild() throws Exception {
+        FakeSource source = new FakeSource();
+        source.availability.put("sodium", Arrays.asList("1.21.11", "1.21.12", "26.1"));
+
+        UpdatePlan plan = new UpdatePlanner(source).withKeybinds(keybinds()).plan(fabricPack("sodium"));
+
+        // Sodium is out for 26.1, but Multi Keybinds isn't built for it yet
+        assertEquals("1.21.12", plan.targetMinecraftVersion);
+        List<String> added = new ArrayList<>();
+        for (ModrinthFileVersion version : plan.additions) {
+            added.add(version.fileName);
+        }
+        assertTrue(added.contains("multi-keybinds-1.2.0+1.21.12-fabric.jar"));
+        assertTrue(added.contains("keybind-profiles-1.2.0+1.21.12-fabric.jar"));
+        // Fabric API comes with it
+        assertTrue(added.contains("P7dR8mSH-1.21.12.jar"));
+        assertEquals("https://github.com/Kinggregv2/multi-keybinds/releases/download/v1.2.0/"
+                + "multi-keybinds-1.2.0+1.21.12-fabric.jar", plan.additions.get(0).url);
+    }
+
+    @Test
+    public void keybindModsDontBlockNewMinecraftAndGetUpdated() throws Exception {
+        FakeSource source = new FakeSource();
+        source.availability.put("sodium", Arrays.asList("1.21.11", "1.21.12"));
+        source.availability.put("fabricapi", Arrays.asList("1.21.11", "1.21.12"));
+        InstanceSnapshot pack = fabricPack("sodium", "fabricapi");
+        pack.items.add(new ContentItem("mods", "multi-keybinds-1.1.0+1.21.11-fabric.jar", false,
+                Paths.get("mk.jar"), "mk"));
+        pack.items.add(new ContentItem("mods", "keybind-profiles-1.1.0+1.21.11-fabric.jar", false,
+                Paths.get("kp.jar"), "kp"));
+
+        UpdatePlan plan = new UpdatePlanner(source).withKeybinds(keybinds()).plan(pack);
+
+        assertEquals("1.21.12", plan.targetMinecraftVersion);
+        // sodium, Fabric API, and the two keybind mods
+        assertEquals(4, plan.updates.size());
+    }
+
+    @Test
+    public void currentVersionPlanNeverMovesMinecraft() throws Exception {
+        FakeSource source = new FakeSource();
+        source.availability.put("sodium", Arrays.asList("1.21.11", "1.21.12", "26.1"));
+
+        UpdatePlan plan = new UpdatePlanner(source).withKeybinds(keybinds()).planForCurrentVersion(
+                fabricPack("sodium"));
+
+        assertFalse(plan.changesMinecraftVersion());
+        assertEquals(3, plan.additions.size());
+    }
+
+    @Test
+    public void knowsWhichVersionsCanOpenAWorldDirectly() {
+        assertTrue(MinecraftUpdater.supportsQuickPlay("1.20"));
+        assertTrue(MinecraftUpdater.supportsQuickPlay("1.21.4"));
+        assertTrue(MinecraftUpdater.supportsQuickPlay("26.3"));
+        assertFalse(MinecraftUpdater.supportsQuickPlay("1.19.4"));
+        assertFalse(MinecraftUpdater.supportsQuickPlay("1.8.9"));
     }
 }

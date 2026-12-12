@@ -889,7 +889,53 @@ public class Instance extends MinecraftVersion implements ModManagement {
         return launch(false);
     }
 
+    /**
+     * MC OS: hands this instance to Prism Launcher to play.
+     *
+     * @return false if Prism can't run it (then the launcher starts it itself)
+     */
+    private boolean launchWithPrism(boolean offline) {
+        String loaderType = launcher.loaderVersion == null ? null : launcher.loaderVersion.type;
+        if (!com.atlauncher.prism.PrismInstance.supportsLoader(loaderType)) {
+            return false;
+        }
+
+        String offlineName = null;
+        if (offline) {
+            offlineName = DialogManager.okDialog().setTitle(GetText.tr("Offline Player Name"))
+                .setContent(GetText.tr("Choose your offline player name:")).showInput("Player");
+            if (offlineName == null || offlineName.isEmpty()) {
+                return true;
+            }
+        }
+
+        try {
+            Integer memory = Optional.ofNullable(this.launcher.maximumMemory).orElse(App.settings.maximumMemory);
+            com.atlauncher.prism.PrismBridge.play(com.atlauncher.prism.PrismBridge.spec(launcher.name, id,
+                loaderType, launcher.loaderVersion == null ? null : launcher.loaderVersion.version, memory,
+                getRoot()), offlineName);
+            LogManager.info("Started " + launcher.name + " in Prism Launcher");
+            this.setLastPlayed(Instant.now());
+            this.incrementNumberOfPlays();
+            this.save();
+        } catch (com.atlauncher.prism.PrismBridge.NeedsSignInException e) {
+            DialogManager.okDialog().setTitle(GetText.tr("Sign In Once"))
+                .setContent(e.getMessage()).setType(DialogManager.INFO).show();
+        } catch (IOException e) {
+            LogManager.logStackTrace("Couldn't start " + launcher.name + " in Prism Launcher", e);
+            DialogManager.okDialog().setTitle(GetText.tr("Couldn't Start Prism Launcher"))
+                .setContent(e.getMessage()).setType(DialogManager.ERROR).show();
+        }
+        App.launcher.setMinecraftLaunched(false);
+        return true;
+    }
+
     public boolean launch(boolean offline) {
+        // MC OS: Prism Launcher starts the game (its Microsoft sign-in works); this launcher manages the instance
+        if (com.atlauncher.prism.PrismBridge.enabled() && launchWithPrism(offline)) {
+            return true;
+        }
+
         final MicrosoftAccount account = launcher.account == null ? AccountManager.getSelectedAccount()
             : AccountManager.getAccountByName(launcher.account);
 
