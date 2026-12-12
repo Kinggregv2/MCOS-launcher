@@ -7,6 +7,8 @@ This changelog only contains the changes that are unreleased. For changes for in
 
 ### New Features
 
+- Create Pack: Easy setup installs a ready made pack for what you like to do (building, PvP, technical, survival)
+
 ### Fixes
 
 ### Misc
