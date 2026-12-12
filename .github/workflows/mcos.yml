@@ -1,5 +1,10 @@
-# MC OS: builds the launcher and its .rpm on every push; a version tag (like v3.4.43.1) publishes
-# them as a GitHub release, which MC OS installs and updates from.
+# MC OS: builds the launcher and its Linux packages on every push; a version tag (like v3.4.43.1)
+# publishes them as a GitHub release, which MC OS installs and updates from (it takes the .rpm).
+# Every package brings Prism Launcher along (unmodified), which the launcher's Play button uses:
+#   .rpm (Fedora, MC OS), .deb (Debian/Ubuntu)  Prism's official build inside
+#   .pkg.tar.zst (Arch)                         depends on Arch's own prismlauncher package
+#   .AppImage (any distro)                      Prism and Java inside
+#   .flatpak (any distro)                       Prism built from source inside
 name: MC OS build
 
 on:
@@ -18,6 +23,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -33,31 +40,98 @@ jobs:
       - name: Build
         run: ./gradlew build -x test
 
-      - name: Make the .rpm
+      - id: version
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq rpm
-          version=$(grep -oE '^[0-9]+(\.[0-9]+)*' src/main/resources/version | head -1)
-          jar=$(ls build/libs/*.jar | grep -v -- '-plain\|-sources' | head -1)
-          src=$PWD/packaging/linux/mcos
-          # the launcher's icon: packaging/linux/mcos/mcos-launcher.png once it exists
-          [ -f "$src/mcos-launcher.png" ] || cp packaging/linux/_common/atlauncher.png "$src/mcos-launcher.png"
-          rpmbuild -bb --define "_topdir $PWD/rpmbuild" --define "mcosversion $version" \
-            --define "jar $PWD/$jar" --define "srcdir $src" "$src/mcos-launcher.spec"
+          echo "version=$(grep -oE '^[0-9]+(\.[0-9]+)*' src/main/resources/version | head -1)" >> "$GITHUB_OUTPUT"
           mkdir -p out
-          cp rpmbuild/RPMS/noarch/*.rpm out/
-          cp "$jar" out/mcos-launcher.jar
-          ls -l out
+          cp "$(ls build/libs/*.jar | grep -v -- '-plain\|-sources' | head -1)" out/mcos-launcher.jar
 
       - uses: actions/upload-artifact@v4
         with:
-          name: mcos-launcher
-          path: out/*
+          name: mcos-launcher-jar
+          path: out/mcos-launcher.jar
 
-      - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/v')
+  packages:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcos-launcher-jar
+      - name: Make the .rpm, .deb and AppImage
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq rpm
+          packaging/linux/mcos/build-packages.sh mcos-launcher.jar "${{ needs.build.outputs.version }}" out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcos-launcher-packages
+          path: out/*
+
+  arch:
+    needs: build
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcos-launcher-jar
+      - name: Make the Arch package
+        run: |
+          pacman -Syu --noconfirm --needed base-devel
+          useradd -m builder
+          dir=packaging/linux/mcos
+          cp mcos-launcher.jar $dir/mcos-launcher $dir/mcos-launcher.desktop $dir/mcos-launcher.png $dir/arch/
+          chown -R builder $dir/arch
+          su builder -c "cd $dir/arch && MCOS_VERSION=${{ needs.build.outputs.version }} makepkg --nodeps --noconfirm"
+          mkdir -p out && cp $dir/arch/*.pkg.tar.zst out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcos-launcher-arch
+          path: out/*
+
+  flatpak:
+    needs: build
+    # Prism is compiled here, so this one is slow: it runs for pull requests, releases and by hand
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.10
+      options: --privileged
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcos-launcher-jar
+          path: packaging/linux/mcos/flatpak
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: MCOS-Launcher-${{ needs.build.outputs.version }}-x86_64.flatpak
+          manifest-path: packaging/linux/mcos/flatpak/io.github.kinggregv2.MCOSLauncher.yml
+          cache-key: flatpak-builder-${{ hashFiles('packaging/linux/mcos/flatpak/**') }}
+          upload-artifact: true
+
+  release:
+    needs: [build, packages, arch, flatpak]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -l out
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" out/* --clobber
           else
