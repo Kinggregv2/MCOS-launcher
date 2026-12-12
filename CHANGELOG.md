@@ -7,6 +7,8 @@ This changelog only contains the changes that are unreleased. For changes for in
 
 ### New Features
 
+- Linux packages (rpm, deb, Arch, AppImage, Flatpak) that install Prism Launcher along with the launcher
+
 ### Fixes
 
 ### Misc
