@@ -42,4 +42,12 @@ public interface UpdateSource {
      * @return if Fabric can be installed for this Minecraft version
      */
     boolean fabricSupports(String minecraftVersion) throws IOException;
+
+    /**
+     * @return the newest version of a Modrinth project for the given loaders and Minecraft version, or null
+     */
+    default ModrinthFileVersion newestProjectVersion(String projectId, List<String> loaders, String minecraftVersion)
+            throws IOException {
+        return null;
+    }
 }
