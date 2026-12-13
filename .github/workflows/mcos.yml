@@ -43,6 +43,9 @@ jobs:
       - name: Build
         run: ./gradlew build -x test
 
+      - name: Test the MC OS mod source
+        run: ./gradlew test --tests 'com.atlauncher.utils.McosModsApiTest'
+
       - name: Make the .rpm
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq rpm
