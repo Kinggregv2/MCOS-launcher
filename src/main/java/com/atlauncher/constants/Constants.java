@@ -101,9 +101,35 @@ public class Constants {
 
     // CurseForge domains, endpoints, config, etc
     public static final String CURSEFORGE_CORE_API_URL = "https://api.curseforge.com/v1";
-    // if you fork or modify this launcher, you must not use this API key and apply
-    // for your own
-    public static final String CURSEFORGE_CORE_API_KEY = "$2a$10$.7CSxLm/lnj5lCBSM5jGQ.3SICSX4j9r661AgoB1Rc4Nw8jCMKcv2";
+    // MC OS: ATLauncher's key may not be used by forks, so MC OS's own key comes from the MCOS_CURSEFORGE_API_KEY
+    // environment variable or from the mcos/curseforge-api-key resource (written by the release build from the
+    // CURSEFORGE_API_KEY secret). Without one, CurseForge is switched off.
+    public static final String CURSEFORGE_CORE_API_KEY = readCurseForgeApiKey();
+
+    private static String readCurseForgeApiKey() {
+        String key = System.getenv("MCOS_CURSEFORGE_API_KEY");
+        if (key != null && !key.trim().isEmpty()) {
+            return key.trim();
+        }
+        try (java.io.InputStream in = Constants.class.getResourceAsStream("/mcos/curseforge-api-key")) {
+            if (in != null) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buffer = new byte[256];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+                return new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8).trim();
+            }
+        } catch (java.io.IOException ignored) {
+            // no key
+        }
+        return "";
+    }
+
+    public static boolean hasCurseForgeApiKey() {
+        return !CURSEFORGE_CORE_API_KEY.isEmpty();
+    }
     public static final String CURSEFORGE_API_KEY_HEADER = "x-api-key";
     public static final String CURSEFORGE_CORE_API_HOST = "api.curseforge.com";
     public static final String CURSEFORGE_FILE_DOWNLOAD_HOST = "edge.forgecdn.net";

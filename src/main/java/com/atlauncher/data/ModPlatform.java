@@ -34,5 +34,14 @@ public enum ModPlatform {
         public String toString() {
             return "Modrinth";
         }
+    },
+
+    // MC OS: mods released on github.com/MCOperatingSystem
+    @SerializedName("MCOS")
+    MCOS {
+        @Override
+        public String toString() {
+            return "MC OS";
+        }
     }
 }

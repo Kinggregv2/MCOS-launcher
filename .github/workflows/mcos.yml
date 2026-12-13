@@ -30,6 +30,16 @@ jobs:
         with:
           add-job-summary: never
 
+      - name: CurseForge API key
+        env:
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+        run: |
+          # MC OS's own CurseForge key (repository secret CURSEFORGE_API_KEY); without it CurseForge stays off
+          if [ -n "$CURSEFORGE_API_KEY" ]; then
+            mkdir -p src/main/resources/mcos
+            printf '%s' "$CURSEFORGE_API_KEY" > src/main/resources/mcos/curseforge-api-key
+          fi
+
       - name: Build
         run: ./gradlew build -x test
 
