@@ -47,6 +47,11 @@ public class UpdatePlanner {
 
     private final UpdateSource source;
     private final Predicate<String> canInstall;
+    /** MC OS: Multi Keybinds builds to keep in every instance, or null to leave them alone. */
+    private KeybindBuilds keybinds;
+    /** Quilted Fabric API stands in for Fabric API on Quilt. */
+    private static final String FABRIC_API = "P7dR8mSH";
+    private static final String QUILTED_FABRIC_API = "qvIfYCYJ";
 
     public UpdatePlanner(UpdateSource source) {
         this(source, version -> true);
@@ -76,12 +81,35 @@ public class UpdatePlanner {
         return versions::contains;
     }
 
+    public UpdatePlanner withKeybinds(KeybindBuilds keybinds) {
+        this.keybinds = keybinds;
+        return this;
+    }
+
     public UpdatePlan plan(InstanceSnapshot instance) throws IOException {
+        return plan(instance, true);
+    }
+
+    /**
+     * @return the plan for newer files for the Minecraft version the instance is on (no move to a newer one)
+     */
+    public UpdatePlan planForCurrentVersion(InstanceSnapshot instance) throws IOException {
+        return plan(instance, false);
+    }
+
+    private UpdatePlan plan(InstanceSnapshot instance, boolean allowNewMinecraft) throws IOException {
         UpdatePlan plan = new UpdatePlan(instance.name, instance.dir, instance.minecraftVersion);
+        boolean useKeybinds = useKeybinds(instance);
 
         // group the files by the Modrinth loaders their type uses
         Map<List<String>, List<ContentItem>> groups = new LinkedHashMap<>();
+        List<ContentItem> keybindItems = new ArrayList<>();
         for (ContentItem item : instance.items) {
+            if (useKeybinds && "mods".equals(item.type) && KeybindBuilds.modOf(item.file) != null) {
+                // not on Modrinth: these come from their own releases
+                keybindItems.add(item);
+                continue;
+            }
             List<String> loaders = loadersFor(item.type, instance.loaderType);
             if (loaders == null) {
                 plan.blockers.add(item.file + " (" + item.type + " files can't be updated automatically)");
@@ -101,12 +129,16 @@ public class UpdatePlanner {
                     : "downloaded modpacks get new Minecraft versions from their own updates");
         }
 
-        if (canChangeMinecraft) {
+        if (canChangeMinecraft && allowNewMinecraft) {
             for (String candidate : newerReleases(instance.minecraftVersion)) {
                 if (!canInstall.test(candidate)) {
                     continue;
                 }
                 if ("fabric".equals(instance.loaderType) && !source.fabricSupports(candidate)) {
+                    continue;
+                }
+                if (useKeybinds && keybinds.find(candidate, loadersFor("mods", instance.loaderType)) == null) {
+                    // every MC OS instance keeps Multi Keybinds: wait until it's built for that version
                     continue;
                 }
 
@@ -122,6 +154,7 @@ public class UpdatePlanner {
                             }
                         }
                     }
+                    finish(plan, instance, found, keybindItems);
                     return plan;
                 }
             }
@@ -138,7 +171,86 @@ public class UpdatePlanner {
             }
         }
 
+        finish(plan, instance, found, keybindItems);
         return plan;
+    }
+
+    private boolean useKeybinds(InstanceSnapshot instance) {
+        return keybinds != null && !keybinds.isEmpty() && instance.loaderType != null
+                && loadersFor("mods", instance.loaderType) != null;
+    }
+
+    /**
+     * Adds Multi Keybinds (new or updated) and the Modrinth mods that new files need.
+     */
+    private void finish(UpdatePlan plan, InstanceSnapshot instance, Map<String, ModrinthFileVersion> found,
+            List<ContentItem> keybindItems) throws IOException {
+        List<String> modLoaders = instance.loaderType == null ? null : loadersFor("mods", instance.loaderType);
+        if (modLoaders == null || keybinds == null) {
+            // (only the Minecraft updater adds mods; the launcher's own update button just swaps files)
+            return;
+        }
+        String minecraftVersion = plan.targetMinecraftVersion;
+
+        Set<String> present = new HashSet<>();
+        for (ModrinthFileVersion version : found.values()) {
+            present.add(version.projectId);
+        }
+        Set<String> required = new java.util.LinkedHashSet<>();
+        for (UpdatePlan.FileUpdate update : plan.updates) {
+            required.addAll(update.version.requiredProjects);
+        }
+
+        if (useKeybinds(instance)) {
+            KeybindBuilds.Build build = keybinds.find(minecraftVersion, modLoaders);
+            if (build != null) {
+                for (ModrinthFileVersion file : build.files) {
+                    String mod = KeybindBuilds.modOf(file.fileName);
+                    ContentItem existing = null;
+                    for (ContentItem item : keybindItems) {
+                        if (mod != null && mod.equals(KeybindBuilds.modOf(item.file))) {
+                            existing = item;
+                            break;
+                        }
+                    }
+                    if (existing == null) {
+                        plan.additions.add(file);
+                        required.addAll(build.modrinthRequires);
+                    } else if (!existing.file.equals(file.fileName)) {
+                        plan.updates.add(new UpdatePlan.FileUpdate(existing, file));
+                        required.addAll(build.modrinthRequires);
+                    }
+                }
+                if (!plan.updates.isEmpty() || !plan.additions.isEmpty()) {
+                    // the keybind mods' own needs (Fabric API) must be there whatever changed
+                    required.addAll(build.modrinthRequires);
+                }
+            }
+        }
+
+        if (present.contains(QUILTED_FABRIC_API)) {
+            present.add(FABRIC_API);
+        }
+
+        // the mods new files need, and what those need in turn
+        java.util.Deque<String> todo = new java.util.ArrayDeque<>(required);
+        int lookups = 0;
+        while (!todo.isEmpty() && lookups < 20) {
+            String projectId = todo.poll();
+            if (present.contains(projectId)) {
+                continue;
+            }
+            lookups++;
+            ModrinthFileVersion version = source.newestProjectVersion(projectId, modLoaders, minecraftVersion);
+            present.add(projectId);
+            if (version == null) {
+                plan.blockers.add("a needed mod (Modrinth project " + projectId + ") has no version for Minecraft "
+                        + minecraftVersion);
+                continue;
+            }
+            plan.additions.add(version);
+            todo.addAll(version.requiredProjects);
+        }
     }
 
     private List<String> newerReleases(String current) throws IOException {

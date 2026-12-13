@@ -48,6 +48,10 @@ public class InstanceSnapshot {
     /** Made in the launcher (not downloaded as a modpack), so it can be moved to a new Minecraft version. */
     public final boolean vanilla;
     public final List<ContentItem> items;
+    /** The loader's version as the launcher saved it (Forge and NeoForge ones may start with "MC-"), or null. */
+    public String loaderVersion;
+    /** The most memory the game may use in MB, if the instance sets its own. */
+    public Integer maximumMemory;
 
     InstanceSnapshot(Path dir, String name, String minecraftVersion, String loaderType, boolean autoUpdate,
             boolean vanilla, List<ContentItem> items) {
@@ -98,9 +102,11 @@ public class InstanceSnapshot {
         String minecraftVersion = string(json, "id");
 
         String loaderType = null;
+        String loaderVersion = null;
         if (launcher.has("loaderVersion") && launcher.get("loaderVersion").isJsonObject()) {
             String type = string(launcher.getAsJsonObject("loaderVersion"), "type");
             loaderType = type == null ? null : type.toLowerCase(Locale.ENGLISH).replace(" ", "");
+            loaderVersion = string(launcher.getAsJsonObject("loaderVersion"), "version");
         }
 
         Boolean autoUpdate = (launcher.has("autoUpdate") && !launcher.get("autoUpdate").isJsonNull())
@@ -125,8 +131,13 @@ public class InstanceSnapshot {
 
         boolean vanilla = launcher.has("vanillaInstance") && launcher.get("vanillaInstance").getAsBoolean();
 
-        return new InstanceSnapshot(dir, name, minecraftVersion, loaderType,
+        InstanceSnapshot snapshot = new InstanceSnapshot(dir, name, minecraftVersion, loaderType,
                 isAutoUpdatable(autoUpdate, loaderType), vanilla, items);
+        snapshot.loaderVersion = loaderVersion;
+        if (launcher.has("maximumMemory") && !launcher.get("maximumMemory").isJsonNull()) {
+            snapshot.maximumMemory = launcher.get("maximumMemory").getAsInt();
+        }
+        return snapshot;
     }
 
     /**
