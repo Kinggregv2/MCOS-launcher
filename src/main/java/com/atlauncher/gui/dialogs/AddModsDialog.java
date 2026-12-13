@@ -54,6 +54,7 @@ import com.atlauncher.data.ModManagement;
 import com.atlauncher.data.ModPlatform;
 import com.atlauncher.data.curseforge.CurseForgeCategoryForGame;
 import com.atlauncher.data.curseforge.CurseForgeProject;
+import com.atlauncher.data.mcos.McosMod;
 import com.atlauncher.data.minecraft.loaders.LoaderVersion;
 import com.atlauncher.data.modrinth.ModrinthCategory;
 import com.atlauncher.data.modrinth.ModrinthProject;
@@ -61,6 +62,7 @@ import com.atlauncher.data.modrinth.ModrinthSearchHit;
 import com.atlauncher.data.modrinth.ModrinthSearchResult;
 import com.atlauncher.exceptions.InvalidMinecraftVersion;
 import com.atlauncher.gui.card.CurseForgeProjectCard;
+import com.atlauncher.gui.card.McosModCard;
 import com.atlauncher.gui.card.ModrinthSearchHitCard;
 import com.atlauncher.gui.layouts.WrapLayout;
 import com.atlauncher.gui.panels.LoadingPanel;
@@ -73,6 +75,7 @@ import com.atlauncher.network.Analytics;
 import com.atlauncher.network.analytics.AnalyticsEvent;
 import com.atlauncher.utils.ComboItem;
 import com.atlauncher.utils.CurseForgeApi;
+import com.atlauncher.utils.McosModsApi;
 import com.atlauncher.utils.ModrinthApi;
 import com.atlauncher.utils.OS;
 import com.atlauncher.utils.Utils;
@@ -180,6 +183,9 @@ public final class AddModsDialog extends JDialog {
                 platformMessage = ConfigManager.getConfigItem("platforms.modrinth.message", null);
             }
         }
+
+        // MC OS: mods from github.com/MCOperatingSystem, only the ones made for this instance's version and loader
+        hostComboBox.addItem(new ComboItem<>(ModPlatform.MCOS, "MC OS"));
 
         hostComboBox.setSelectedIndex(selectedHostIndex);
 
@@ -790,7 +796,9 @@ public final class AddModsDialog extends JDialog {
                 .orElse(selectedModPlatform == ModPlatform.CURSEFORGE ? "Relevancy" : "relevance");
 
         new Thread(() -> {
-            if (selectedModPlatform == ModPlatform.CURSEFORGE) {
+            if (selectedModPlatform == ModPlatform.MCOS) {
+                setMcosMods(McosModsApi.getModsFor(instanceOrServer, query));
+            } else if (selectedModPlatform == ModPlatform.CURSEFORGE) {
                 String versionToSearchFor = App.settings.addModRestriction == AddModRestriction.STRICT
                         ? instanceOrServer.getMinecraftVersion()
                         : null;
@@ -1058,6 +1066,48 @@ public final class AddModsDialog extends JDialog {
         repaint();
     }
 
+    private void setMcosMods(List<McosMod> mods) {
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.weightx = 1.0;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.insets.set(2, 2, 2, 2);
+
+        contentPanel.removeAll();
+
+        if (mods.isEmpty()) {
+            contentPanel.setLayout(new BorderLayout());
+            contentPanel.add(new NoCurseModsPanel(!this.searchField.getText().isEmpty()), BorderLayout.CENTER);
+        } else {
+            // every matching mod is on the one page
+            prevButton.setEnabled(false);
+            nextButton.setEnabled(false);
+
+            contentPanel.setLayout(new WrapLayout());
+
+            for (McosMod mod : mods) {
+                contentPanel.add(new McosModCard(mod, instanceOrServer, e -> {
+                    ProgressDialog<Void> progressDialog = new ProgressDialog<>(
+                            // #. {0} is the name of the mod we're installing
+                            GetText.tr("Installing {0}", mod.name), true, this);
+                    progressDialog.addThread(new Thread(() -> {
+                        McosModsApi.install(instanceOrServer, mod, progressDialog);
+                        progressDialog.close();
+                    }));
+                    progressDialog.start();
+                }, e -> McosModsApi.remove(instanceOrServer, mod)), gbc);
+
+                gbc.gridy++;
+            }
+        }
+
+        SwingUtilities.invokeLater(() -> jscrollPane.getVerticalScrollBar().setValue(0));
+
+        revalidate();
+        repaint();
+    }
+
     private void setModrinthMods(ModrinthSearchResult searchResult) {
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridx = 0;
@@ -1177,6 +1227,16 @@ public final class AddModsDialog extends JDialog {
     }
 
     private void addSectionAndSortOptions(boolean firstTime) {
+        boolean isMcosSelected = hostComboBox.getSelectedItem() != null
+                && ((ComboItem<ModPlatform>) hostComboBox.getSelectedItem()).getValue() == ModPlatform.MCOS;
+
+        if (isMcosSelected) {
+            // MC OS has mods only, listed by name
+            sectionComboBox.addItem(new ComboItem<>("Mods", GetText.tr("Mods")));
+            sortComboBox.addItem(new ComboItem<>("name", GetText.tr("Name")));
+            return;
+        }
+
         if (instanceOrServer.supportsPlugins()) {
             sectionComboBox.addItem(new ComboItem<>("Plugins", GetText.tr("Plugins")));
         }
@@ -1247,10 +1307,12 @@ public final class AddModsDialog extends JDialog {
 
         categoriesComboBox.addItem(new ComboItem<>(null, GetText.tr("All Categories")));
 
-        boolean isCurseForge = ((ComboItem<ModPlatform>) hostComboBox.getSelectedItem())
-                .getValue() == ModPlatform.CURSEFORGE;
+        ModPlatform selectedPlatform = ((ComboItem<ModPlatform>) hostComboBox.getSelectedItem()).getValue();
+        boolean isCurseForge = selectedPlatform == ModPlatform.CURSEFORGE;
 
-        if (isCurseForge) {
+        if (selectedPlatform == ModPlatform.MCOS) {
+            // no categories
+        } else if (isCurseForge) {
             List<CurseForgeCategoryForGame> categories = new ArrayList<>();
 
             if (((ComboItem<String>) sectionComboBox.getSelectedItem()).getValue().equals("Data Packs")) {

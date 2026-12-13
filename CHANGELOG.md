@@ -7,6 +7,9 @@ This changelog only contains the changes that are unreleased. For changes for in
 
 ### New Features
 
+- MC OS: Add Mods has an MC OS source, listing the mods released on github.com/MCOperatingSystem for the
+  instance's Minecraft version and loader, with an Update button when a newer release is out
+- MC OS: CurseForge mods come back when the launcher is built with MC OS's own CurseForge API key
 - MC OS: Play hands the instance to Prism Launcher, which stays hidden (only the game shows)
 - MC OS: Minecraft updater, run at every boot: updates mods from Modrinth, moves packs to newer Minecraft
   versions when every mod is out for them, adds Multi Keybinds, and keeps updates only if a hidden offline test of

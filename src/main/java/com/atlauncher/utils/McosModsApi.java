@@ -1,0 +1,415 @@
+/*
+ * ATLauncher - https://github.com/ATLauncher/ATLauncher
+ * Copyright (C) 2013-2022 ATLauncher
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+package com.atlauncher.utils;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import org.mini2Dx.gettext.GetText;
+
+import com.atlauncher.App;
+import com.atlauncher.FileSystem;
+import com.atlauncher.Network;
+import com.atlauncher.data.DisableableMod;
+import com.atlauncher.data.ModManagement;
+import com.atlauncher.data.Type;
+import com.atlauncher.data.mcos.McosMod;
+import com.atlauncher.data.minecraft.loaders.LoaderVersion;
+import com.atlauncher.data.modrinth.ModrinthProject;
+import com.atlauncher.data.modrinth.ModrinthVersion;
+import com.atlauncher.gui.dialogs.ProgressDialog;
+import com.atlauncher.managers.ConfigManager;
+import com.atlauncher.managers.DialogManager;
+import com.atlauncher.managers.LogManager;
+import com.atlauncher.network.NetworkClient;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import okhttp3.CacheControl;
+import okhttp3.Headers;
+
+/**
+ * MC OS: mods released on github.com/MCOperatingSystem, the same organisation the MC OS Store reads apps from.
+ *
+ * A repository is a mod when it has the topic "minecraft-mod", or its newest release has .jar files and no
+ * package (repositories with an .rpm, .deb or Arch package are apps for the store). The topic "mcos-hidden" hides a
+ * repository.
+ *
+ * Which jar is for which Minecraft version and loader comes from the release's builds.json:
+ *
+ * <pre>
+ * {"mod_version": "1.2.0", "builds": [{"minecraft": "1.21.1", "loader": "fabric",
+ *   "files": [{"name": "my-mod-1.2.0+1.21.1-fabric.jar", "sha512": "..."}], "modrinth_requires": ["P7dR8mSH"]}]}
+ * </pre>
+ *
+ * Without builds.json the jar names are read instead: NAME-VERSION+MINECRAFT-LOADER.jar.
+ */
+public class McosModsApi {
+    public static final String ORGANISATION = "MCOperatingSystem";
+    private static final String API = "https://api.github.com";
+    private static final Pattern JAR_NAME = Pattern.compile("^.+?-[^-+]+\\+(.+)-([A-Za-z]+)\\.jar$");
+    private static final String[] COVER_NAMES = { "cover image", "cover-image", "cover_image", "coverimage" };
+    private static final String[] COVER_EXTENSIONS = { ".png", ".jpg", ".jpeg", ".webp" };
+
+    // GitHub lets the launcher make 60 requests an hour, so the list is kept for the launcher's run (and the HTTP
+    // cache turns repeat requests into "not modified" answers, which don't count)
+    private static List<McosMod> cachedMods = null;
+    private static long cachedAt = 0;
+    private static final long CACHE_MILLIS = 10 * 60 * 1000;
+
+    private static Headers headers() {
+        return Headers.of("Accept", "application/vnd.github+json", "X-GitHub-Api-Version", "2022-11-28");
+    }
+
+    private static <T> T get(String url, Class<T> tClass) {
+        return NetworkClient.getCached(url, headers(), tClass, new CacheControl.Builder().build());
+    }
+
+    /**
+     * @return every mod in the organisation, or an empty list when GitHub can't be reached
+     */
+    public static synchronized List<McosMod> getMods() {
+        if (cachedMods != null && System.currentTimeMillis() - cachedAt < CACHE_MILLIS) {
+            return cachedMods;
+        }
+
+        List<McosMod> mods = new ArrayList<>();
+        List<JsonObject> repos = new ArrayList<>();
+        for (int page = 1; page <= 10; page++) {
+            JsonArray pageOfRepos = get(String.format("%s/orgs/%s/repos?per_page=100&page=%d", API, ORGANISATION,
+                    page), JsonArray.class);
+            if (pageOfRepos == null) {
+                if (page == 1) {
+                    return mods; // offline or rate limited: don't keep the empty list
+                }
+                break;
+            }
+            pageOfRepos.forEach(r -> repos.add(r.getAsJsonObject()));
+            if (pageOfRepos.size() < 100) {
+                break;
+            }
+        }
+
+        for (JsonObject repo : repos) {
+            List<String> topics = strings(repo.getAsJsonArray("topics"));
+            if (bool(repo, "archived") || bool(repo, "disabled") || topics.contains("mcos-hidden")) {
+                continue;
+            }
+
+            String fullName = string(repo, "full_name");
+            JsonObject release = get(String.format("%s/repos/%s/releases/latest", API, fullName), JsonObject.class);
+            if (release == null || !isMod(release, topics)) {
+                continue;
+            }
+
+            JsonObject buildsJson = null;
+            for (JsonElement asset : release.getAsJsonArray("assets")) {
+                if ("builds.json".equals(string(asset.getAsJsonObject(), "name"))) {
+                    buildsJson = get(string(asset.getAsJsonObject(), "browser_download_url"), JsonObject.class);
+                }
+            }
+
+            McosMod mod = fromRelease(repo, release, buildsJson);
+            if (mod.builds.isEmpty()) {
+                continue;
+            }
+
+            JsonArray files = get(String.format("%s/repos/%s/contents", API, fullName), JsonArray.class);
+            mod.coverUrl = findCover(files);
+            mods.add(mod);
+        }
+
+        mods.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+        cachedMods = Collections.unmodifiableList(mods);
+        cachedAt = System.currentTimeMillis();
+        return cachedMods;
+    }
+
+    /**
+     * @return the mods that have a build for this Minecraft version and loader, matching the search
+     */
+    public static List<McosMod> getModsFor(ModManagement instanceOrServer, String query) {
+        List<String> loaders = loadersFor(instanceOrServer);
+        String search = query == null ? "" : query.trim().toLowerCase(Locale.ENGLISH);
+        return getMods().stream()
+                .filter(m -> m.findBuild(instanceOrServer.getMinecraftVersion(), loaders) != null)
+                .filter(m -> search.isEmpty() || m.name.toLowerCase(Locale.ENGLISH).contains(search)
+                        || (m.description != null && m.description.toLowerCase(Locale.ENGLISH).contains(search)))
+                .collect(Collectors.toList());
+    }
+
+    static boolean isMod(JsonObject release, List<String> topics) {
+        if (topics.contains("minecraft-mod")) {
+            return true;
+        }
+        boolean hasJar = false;
+        for (JsonElement asset : release.getAsJsonArray("assets")) {
+            String name = string(asset.getAsJsonObject(), "name").toLowerCase(Locale.ENGLISH);
+            if (name.endsWith(".rpm") || name.endsWith(".deb") || name.matches(".*\\.pkg\\.tar\\.(zst|xz|gz)$")) {
+                return false; // a package: an app for the MC OS Store
+            }
+            hasJar |= name.endsWith(".jar");
+        }
+        return hasJar;
+    }
+
+    static McosMod fromRelease(JsonObject repo, JsonObject release, JsonObject buildsJson) {
+        McosMod mod = new McosMod();
+        mod.repo = string(repo, "full_name");
+        mod.name = string(repo, "name");
+        mod.description = string(repo, "description");
+        mod.url = string(repo, "html_url");
+        mod.version = string(release, "tag_name");
+
+        Map<String, JsonObject> assets = new HashMap<>();
+        for (JsonElement asset : release.getAsJsonArray("assets")) {
+            assets.put(string(asset.getAsJsonObject(), "name"), asset.getAsJsonObject());
+        }
+
+        if (buildsJson != null && buildsJson.has("builds")) {
+            for (JsonElement element : buildsJson.getAsJsonArray("builds")) {
+                JsonObject json = element.getAsJsonObject();
+                McosMod.Build build = new McosMod.Build();
+                build.minecraft = string(json, "minecraft");
+                build.loader = string(json, "loader").toLowerCase(Locale.ENGLISH);
+                for (JsonElement fileElement : json.getAsJsonArray("files")) {
+                    JsonObject fileJson = fileElement.getAsJsonObject();
+                    JsonObject asset = assets.get(string(fileJson, "name"));
+                    if (asset == null) {
+                        continue; // listed but not uploaded
+                    }
+                    McosMod.File file = file(asset);
+                    file.sha512 = string(fileJson, "sha512");
+                    build.files.add(file);
+                }
+                build.modrinthRequires.addAll(strings(json.getAsJsonArray("modrinth_requires")));
+                if (!build.files.isEmpty() && build.minecraft != null) {
+                    mod.builds.add(build);
+                }
+            }
+            return mod;
+        }
+
+        // no builds.json: NAME-VERSION+MINECRAFT-LOADER.jar
+        Map<String, McosMod.Build> builds = new LinkedHashMap<>();
+        for (JsonObject asset : assets.values()) {
+            Matcher matcher = JAR_NAME.matcher(string(asset, "name"));
+            if (!matcher.matches()) {
+                continue;
+            }
+            String loader = matcher.group(2).toLowerCase(Locale.ENGLISH);
+            McosMod.Build build = builds.computeIfAbsent(matcher.group(1) + "|" + loader, k -> {
+                McosMod.Build b = new McosMod.Build();
+                b.minecraft = matcher.group(1);
+                b.loader = loader;
+                return b;
+            });
+            build.files.add(file(asset));
+        }
+        mod.builds.addAll(builds.values());
+        return mod;
+    }
+
+    static String findCover(JsonArray files) {
+        if (files == null) {
+            return null;
+        }
+        for (JsonElement element : files) {
+            JsonObject file = element.getAsJsonObject();
+            String name = string(file, "name");
+            if (name == null || !"file".equals(string(file, "type"))) {
+                continue;
+            }
+            String lower = name.toLowerCase(Locale.ENGLISH);
+            for (String cover : COVER_NAMES) {
+                for (String extension : COVER_EXTENSIONS) {
+                    if (lower.equals(cover + extension)) {
+                        return string(file, "download_url");
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @return the loader names (as builds.json writes them) the instance can run, best first
+     */
+    public static List<String> loadersFor(ModManagement instanceOrServer) {
+        LoaderVersion loader = instanceOrServer.getLoaderVersion();
+        List<String> loaders = new ArrayList<>();
+        if (loader == null) {
+            return loaders;
+        }
+        if (loader.isQuilt()) {
+            loaders.add("quilt");
+            loaders.add("fabric");
+        } else if (loader.isLegacyFabric()) {
+            loaders.add("legacyfabric");
+            loaders.add("legacy-fabric");
+            loaders.add("legacy_fabric");
+        } else if (loader.isFabric()) {
+            loaders.add("fabric");
+        } else if (loader.isNeoForge()) {
+            loaders.add("neoforge");
+            List<String> forgeCompatible = ConfigManager
+                    .getConfigItem("loaders.neoforge.forgeCompatibleMinecraftVersions", new ArrayList<>());
+            if (forgeCompatible.contains(instanceOrServer.getMinecraftVersion())) {
+                loaders.add("forge");
+            }
+        } else if (loader.isForge()) {
+            loaders.add("forge");
+        }
+        if (instanceOrServer.isForgeLikeAndHasInstalledSinytraConnector()) {
+            loaders.add("fabric");
+        }
+        return loaders;
+    }
+
+    public static boolean isInstalled(ModManagement instanceOrServer, McosMod mod) {
+        return instanceOrServer.getMods().stream().anyMatch(m -> mod.repo.equalsIgnoreCase(m.mcosRepo));
+    }
+
+    public static boolean hasUpdate(ModManagement instanceOrServer, McosMod mod) {
+        return instanceOrServer.getMods().stream()
+                .anyMatch(m -> mod.repo.equalsIgnoreCase(m.mcosRepo) && !mod.version.equals(m.mcosVersion));
+    }
+
+    /**
+     * Installs (or updates to) the build of the mod for the instance: its jars, and the Modrinth mods it needs that
+     * aren't installed yet.
+     */
+    public static void install(ModManagement instanceOrServer, McosMod mod, ProgressDialog<Void> dialog) {
+        McosMod.Build build = mod.findBuild(instanceOrServer.getMinecraftVersion(), loadersFor(instanceOrServer));
+        if (build == null) {
+            return;
+        }
+
+        Path modsFolder = instanceOrServer.getRoot().resolve("mods");
+        List<DisableableMod> added = new ArrayList<>();
+        for (McosMod.File file : build.files) {
+            Path finalLocation = modsFolder.resolve(file.name);
+            com.atlauncher.network.Download download = com.atlauncher.network.Download.build().setUrl(file.url)
+                    .downloadTo(FileSystem.DOWNLOADS.resolve(file.name)).copyTo(finalLocation)
+                    .withHttpClient(Network.createProgressClient(dialog));
+            if (file.sha512 != null && !file.sha512.isEmpty()) {
+                download = download.hash(file.sha512);
+            }
+            if (file.size != null && file.size > 0) {
+                dialog.setTotalBytes(file.size);
+                download = download.size(file.size);
+            }
+
+            try {
+                if (Files.exists(finalLocation)) {
+                    FileUtils.delete(finalLocation);
+                }
+                if (download.needToDownload()) {
+                    download.downloadFile();
+                } else {
+                    download.copy();
+                }
+            } catch (IOException e) {
+                LogManager.logStackTrace(e);
+                DialogManager.okDialog().setType(DialogManager.ERROR).setTitle(GetText.tr("Failed to download"))
+                        // #. {0} is the name of a file
+                        .setContent(GetText.tr("Failed to download {0}. Please try again later.", file.name))
+                        .show();
+                added.forEach(m -> Utils.delete(m.getFile(instanceOrServer)));
+                return;
+            }
+
+            DisableableMod dm = new DisableableMod(mod.name, mod.version, true, file.name, Type.mods, null,
+                    mod.description, false, true);
+            dm.mcosRepo = mod.repo;
+            dm.mcosVersion = mod.version;
+            added.add(dm);
+        }
+
+        // swap the old version for the new one
+        List<DisableableMod> old = instanceOrServer.getMods().stream()
+                .filter(m -> mod.repo.equalsIgnoreCase(m.mcosRepo)).collect(Collectors.toList());
+        for (DisableableMod oldMod : old) {
+            boolean replaced = added.stream().anyMatch(a -> a.file.equals(oldMod.file));
+            instanceOrServer.getMods().remove(oldMod);
+            if (!replaced) {
+                Utils.delete(oldMod.getFile(instanceOrServer));
+            }
+        }
+        instanceOrServer.addMods(added);
+        instanceOrServer.save();
+
+        for (String projectId : build.modrinthRequires) {
+            boolean installed = instanceOrServer.getMods().stream()
+                    .anyMatch(m -> m.isFromModrinth() && m.modrinthProject.id.equalsIgnoreCase(projectId));
+            if (installed) {
+                continue;
+            }
+            ModrinthProject project = ModrinthApi.getProject(projectId);
+            List<ModrinthVersion> versions = ModrinthApi.getVersions(projectId,
+                    instanceOrServer.getMinecraftVersion(), instanceOrServer.getLoaderVersion());
+            if (project != null && versions != null && !versions.isEmpty()) {
+                instanceOrServer.addFileFromModrinth(project, versions.get(0), null, Type.mods, dialog);
+            }
+        }
+
+        // #. {0} is the name of a mod that was installed
+        App.TOASTER.pop(GetText.tr("{0} Installed", mod.name));
+    }
+
+    public static void remove(ModManagement instanceOrServer, McosMod mod) {
+        instanceOrServer.getMods().stream().filter(m -> mod.repo.equalsIgnoreCase(m.mcosRepo))
+                .collect(Collectors.toList()).forEach(instanceOrServer::removeMod);
+    }
+
+    private static McosMod.File file(JsonObject asset) {
+        McosMod.File file = new McosMod.File();
+        file.name = string(asset, "name");
+        file.url = string(asset, "browser_download_url");
+        file.size = asset.has("size") && !asset.get("size").isJsonNull() ? asset.get("size").getAsLong() : null;
+        return file;
+    }
+
+    private static String string(JsonObject json, String key) {
+        return json != null && json.has(key) && !json.get(key).isJsonNull() ? json.get(key).getAsString() : null;
+    }
+
+    private static boolean bool(JsonObject json, String key) {
+        return json.has(key) && !json.get(key).isJsonNull() && json.get(key).getAsBoolean();
+    }
+
+    private static List<String> strings(JsonArray array) {
+        List<String> list = new ArrayList<>();
+        if (array != null) {
+            array.forEach(e -> list.add(e.getAsString()));
+        }
+        return list;
+    }
+}

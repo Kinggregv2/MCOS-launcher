@@ -37,3 +37,6 @@ mockserver_keystore_*
 
 # crowdin config
 crowdin.yml
+
+# MC OS: CurseForge API key, written by the release build from a secret
+src/main/resources/mcos/curseforge-api-key
