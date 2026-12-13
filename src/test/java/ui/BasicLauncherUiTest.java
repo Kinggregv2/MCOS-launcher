@@ -81,6 +81,9 @@ public class BasicLauncherUiTest extends AbstractUiTest {
         MockHelper.mockJar(mockServer, "GET", "launcher.mojang.com",
                 "/v1/objects/4addb91039ae452c5612f288bfe6ce925dac92c5/client.jar", "client-1-16-4.jar");
 
+        // MC OS: Create Pack first asks for Easy or Advanced setup
+        this.frame.button("advancedSetupButton").click();
+
         JPanelFixture createPackPanel = this.frame.panel("createPackPanel");
         createPackPanel.requireVisible();
 
