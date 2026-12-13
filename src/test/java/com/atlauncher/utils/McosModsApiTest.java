@@ -57,6 +57,9 @@ public class McosModsApiTest {
     public void tellsModsFromApps() {
         assertTrue(McosModsApi.isMod(release("a-1.0+1.21.1-fabric.jar"), Collections.emptyList()));
         assertFalse(McosModsApi.isMod(release("app-1.0-1.x86_64.rpm", "helper.jar"), Collections.emptyList()));
+        assertFalse(McosModsApi.isMod(release("app_1.0_amd64.deb", "helper.jar"), Collections.emptyList()));
+        assertFalse(McosModsApi.isMod(release("app-1.0-1-x86_64.pkg.tar.zst", "helper.jar"),
+                Collections.emptyList()));
         assertFalse(McosModsApi.isMod(release("readme.txt"), Collections.emptyList()));
         assertTrue(McosModsApi.isMod(release("readme.txt"), Collections.singletonList("minecraft-mod")));
     }

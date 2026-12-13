@@ -58,8 +58,9 @@ import okhttp3.Headers;
 /**
  * MC OS: mods released on github.com/MCOperatingSystem, the same organisation the MC OS Store reads apps from.
  *
- * A repository is a mod when it has the topic "minecraft-mod", or its newest release has .jar files and no .rpm
- * (repositories with an .rpm are apps for the store). The topic "mcos-hidden" hides a repository.
+ * A repository is a mod when it has the topic "minecraft-mod", or its newest release has .jar files and no
+ * package (repositories with an .rpm, .deb or Arch package are apps for the store). The topic "mcos-hidden" hides a
+ * repository.
  *
  * Which jar is for which Minecraft version and loader comes from the release's builds.json:
  *
@@ -171,8 +172,8 @@ public class McosModsApi {
         boolean hasJar = false;
         for (JsonElement asset : release.getAsJsonArray("assets")) {
             String name = string(asset.getAsJsonObject(), "name").toLowerCase(Locale.ENGLISH);
-            if (name.endsWith(".rpm")) {
-                return false;
+            if (name.endsWith(".rpm") || name.endsWith(".deb") || name.matches(".*\\.pkg\\.tar\\.(zst|xz|gz)$")) {
+                return false; // a package: an app for the MC OS Store
             }
             hasJar |= name.endsWith(".jar");
         }
