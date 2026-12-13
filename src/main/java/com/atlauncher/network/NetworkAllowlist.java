@@ -43,6 +43,10 @@ public final class NetworkAllowlist implements Interceptor {
             // other hosts Modrinth modpacks may list files on (Modrinth's own modpack format allows only these)
             "github.com", "raw.githubusercontent.com", "objects.githubusercontent.com",
             "release-assets.githubusercontent.com", "gitlab.com",
+            // GitHub's API: the MC OS mods and apps on github.com/MCOperatingSystem
+            "api.github.com",
+            // CurseForge mods (API, files, pictures), only used when the launcher has a CurseForge API key
+            "api.curseforge.com", "edge.forgecdn.net", "mediafilez.forgecdn.net", "media.forgecdn.net",
             // Microsoft account sign-in and the Minecraft account (tokens, profile, skin)
             "login.live.com", "login.microsoftonline.com", "user.auth.xboxlive.com", "xsts.auth.xboxlive.com",
             "api.minecraftservices.com", "sessionserver.mojang.com", "api.mojang.com", "textures.minecraft.net",

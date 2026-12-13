@@ -128,6 +128,9 @@ public class Launcher {
 
         PackManager.loadUsers(); // Load the Testers and Allowed Players for the packs
 
+        // MC OS: updates the Minecraft updater tested go in before the instances are read
+        com.atlauncher.modpackupdates.MinecraftUpdater.applyPendingAtLauncherStart(FileSystem.BASE_DIR);
+
         InstanceManager.loadInstances(); // Load the users installed Instances
 
         ServerManager.loadServers(); // Load the users installed servers

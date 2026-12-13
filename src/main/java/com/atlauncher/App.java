@@ -451,6 +451,7 @@ public class App {
             }
         });
         com.atlauncher.modpackupdates.McosIntegration.registerUpdateProvider();
+        com.atlauncher.modpackupdates.McosIntegration.registerMinecraftUpdater();
     }
 
     private static void checkIfNeedToUpdateBundledJre() {

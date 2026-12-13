@@ -56,14 +56,19 @@ public class ConfigManager {
     }
 
     /**
-     * MC OS: switches off everything that needs a server other than Modrinth, Microsoft, Mojang and the mod
-     * loaders' own (CurseForge, FTB, Technic, crash reports, statistics).
+     * MC OS: switches off everything that needs a server other than Modrinth, CurseForge's mods, GitHub,
+     * Microsoft, Mojang and the mod loaders' own (CurseForge modpacks, FTB, Technic, crash reports, statistics).
+     * CurseForge mods are also off when the launcher has no CurseForge API key of its own.
      */
     @SuppressWarnings("unchecked")
     private static void applyMcosOverrides() {
-        String[] off = { "platforms.curseforge.modpacksEnabled", "platforms.curseforge.modsEnabled",
-                "platforms.ftb.modpacksEnabled", "platforms.technic.modpacksEnabled", "errorReporting.enabled",
-                "analytics.enabledNew" };
+        java.util.List<String> offList = new java.util.ArrayList<>(java.util.Arrays.asList(
+                "platforms.curseforge.modpacksEnabled", "platforms.ftb.modpacksEnabled",
+                "platforms.technic.modpacksEnabled", "errorReporting.enabled", "analytics.enabledNew"));
+        if (!com.atlauncher.constants.Constants.hasCurseForgeApiKey()) {
+            offList.add("platforms.curseforge.modsEnabled");
+        }
+        String[] off = offList.toArray(new String[0]);
         if (Data.CONFIG_OVERRIDES == null) {
             Data.CONFIG_OVERRIDES = new java.util.HashMap<>();
         }

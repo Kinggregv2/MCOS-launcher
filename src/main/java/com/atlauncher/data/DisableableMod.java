@@ -88,6 +88,10 @@ public class DisableableMod implements Serializable {
     public ModrinthProject modrinthProject;
     public ModrinthVersion modrinthVersion;
 
+    // MC OS: owner/name of the MCOperatingSystem repository this mod came from, and the release it's from
+    public String mcosRepo;
+    public String mcosVersion;
+
     public DisableableMod(String name, String version, boolean optional, String file, String path, Type type,
             Color colour, String description, boolean disabled, boolean userAdded, boolean wasSelected, boolean skipped,
             Integer curseForgeModId, Integer curseForgeFileId, CurseForgeProject curseForgeProject,
@@ -229,6 +233,10 @@ public class DisableableMod implements Serializable {
 
     public Integer getCurseForgeFileId() {
         return this.curseForgeFileId;
+    }
+
+    public boolean isFromMcos() {
+        return this.mcosRepo != null;
     }
 
     public boolean isFromModrinth() {
