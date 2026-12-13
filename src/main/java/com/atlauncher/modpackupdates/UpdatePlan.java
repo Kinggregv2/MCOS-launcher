@@ -41,6 +41,8 @@ public class UpdatePlan {
     /** The Minecraft version to update to; the same as the current one if only files change. */
     public String targetMinecraftVersion;
     public final List<FileUpdate> updates = new ArrayList<>();
+    /** New mods to add (Multi Keybinds and the mods it, or an updated mod, needs). */
+    public final List<ModrinthFileVersion> additions = new ArrayList<>();
     /** Why the modpack can't move to a newer Minecraft version, if it can't. */
     public final List<String> blockers = new ArrayList<>();
 
@@ -56,7 +58,7 @@ public class UpdatePlan {
     }
 
     public boolean hasUpdates() {
-        return changesMinecraftVersion() || !updates.isEmpty();
+        return changesMinecraftVersion() || !updates.isEmpty() || !additions.isEmpty();
     }
 
     public String describe() {
@@ -66,6 +68,9 @@ public class UpdatePlan {
                     .append(", ");
         }
         sb.append(updates.size()).append(updates.size() == 1 ? " file to update" : " files to update");
+        if (!additions.isEmpty()) {
+            sb.append(", ").append(additions.size()).append(additions.size() == 1 ? " mod to add" : " mods to add");
+        }
         return sb.toString();
     }
 }
