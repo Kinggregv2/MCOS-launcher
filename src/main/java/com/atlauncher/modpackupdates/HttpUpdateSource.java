@@ -85,17 +85,67 @@ public class HttpUpdateSource implements UpdateSource {
 
         JsonObject response = request("POST", MODRINTH + "/version_files/update", body).getAsJsonObject();
         for (Map.Entry<String, JsonElement> entry : response.entrySet()) {
-            JsonObject version = entry.getValue().getAsJsonObject();
-            JsonObject file = primaryFile(version.getAsJsonArray("files"));
-            if (file == null) {
-                continue;
+            ModrinthFileVersion version = toFileVersion(entry.getValue().getAsJsonObject());
+            if (version != null) {
+                result.put(entry.getKey(), version);
             }
-            result.put(entry.getKey(), new ModrinthFileVersion(version.get("id").getAsString(),
-                    version.get("project_id").getAsString(), version.get("version_number").getAsString(),
-                    file.get("filename").getAsString(), file.get("url").getAsString(),
-                    file.getAsJsonObject("hashes").get("sha1").getAsString()));
         }
         return result;
+    }
+
+    @Override
+    public ModrinthFileVersion newestProjectVersion(String projectId, List<String> loaders, String minecraftVersion)
+            throws IOException {
+        JsonArray gameVersions = new JsonArray();
+        gameVersions.add(minecraftVersion);
+        String url = MODRINTH + "/project/" + encode(projectId) + "/version?loaders=" + encode(GSON.toJson(loaders))
+                + "&game_versions=" + encode(GSON.toJson(gameVersions));
+        JsonArray versions = request("GET", url, null).getAsJsonArray();
+        // newest first; take the newest release, or else the newest of any kind
+        JsonObject newest = null;
+        for (JsonElement element : versions) {
+            JsonObject version = element.getAsJsonObject();
+            if (newest == null) {
+                newest = version;
+            }
+            if (version.has("version_type") && "release".equals(version.get("version_type").getAsString())) {
+                newest = version;
+                break;
+            }
+        }
+        return newest == null ? null : toFileVersion(newest);
+    }
+
+    static ModrinthFileVersion toFileVersion(JsonObject version) {
+        JsonObject file = primaryFile(version.getAsJsonArray("files"));
+        if (file == null) {
+            return null;
+        }
+        JsonObject hashes = file.getAsJsonObject("hashes");
+        ModrinthFileVersion result = new ModrinthFileVersion(version.get("id").getAsString(),
+                version.get("project_id").getAsString(), version.get("version_number").getAsString(),
+                file.get("filename").getAsString(), file.get("url").getAsString(), hashes.get("sha1").getAsString());
+        if (hashes.has("sha512")) {
+            result.sha512 = hashes.get("sha512").getAsString();
+        }
+        if (version.has("dependencies") && version.get("dependencies").isJsonArray()) {
+            for (JsonElement element : version.getAsJsonArray("dependencies")) {
+                JsonObject dependency = element.getAsJsonObject();
+                if (dependency.has("dependency_type") && "required".equals(dependency.get("dependency_type")
+                        .getAsString()) && dependency.has("project_id") && !dependency.get("project_id").isJsonNull()) {
+                    result.requiredProjects.add(dependency.get("project_id").getAsString());
+                }
+            }
+        }
+        return result;
+    }
+
+    private static String encode(String value) {
+        try {
+            return java.net.URLEncoder.encode(value, "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Override

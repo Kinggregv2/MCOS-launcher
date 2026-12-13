@@ -63,6 +63,41 @@ public final class McosIntegration {
         }
     }
 
+    /**
+     * MC OS runs the Minecraft updater at every boot through /usr/libexec/mcos-minecraft-updater, which runs this
+     * script; it's rewritten on every start so it always points at the current launcher.
+     */
+    public static void registerMinecraftUpdater() {
+        if (!OS.isLinux()) {
+            return;
+        }
+        try {
+            File jar = new File(App.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            if (!jar.isFile()) {
+                return;
+            }
+            String java = Paths.get(System.getProperty("java.home"), "bin", "java").toString();
+            Path script = minecraftUpdaterScript();
+            Files.createDirectories(script.getParent());
+            Files.write(script, ("#!/bin/sh\n"
+                    + "# MC OS launcher: runs the Minecraft updater. Written by the launcher every time it starts.\n"
+                    + "# usage: run check|apply|sync-prism [--once-per-boot]\n"
+                    + "exec " + quote(java) + " -Djava.awt.headless=true -cp " + quote(jar.getAbsolutePath()) + " "
+                    + MinecraftUpdaterCli.class.getName() + " \"$@\" --working-dir "
+                    + quote(FileSystem.BASE_DIR.toAbsolutePath().toString()) + "\n").getBytes(StandardCharsets.UTF_8));
+            Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwxr-xr-x"));
+        } catch (Exception e) {
+            LogManager.logStackTrace("Couldn't register the Minecraft updater", e);
+        }
+    }
+
+    static Path minecraftUpdaterScript() {
+        String dataHome = System.getenv("XDG_DATA_HOME");
+        Path base = dataHome != null && !dataHome.isEmpty() ? Paths.get(dataHome)
+                : Paths.get(System.getProperty("user.home"), ".local", "share");
+        return base.resolve("mcos").resolve("minecraft-updater").resolve("run");
+    }
+
     static Path providersDir() {
         String dataHome = System.getenv("XDG_DATA_HOME");
         Path base = dataHome != null && !dataHome.isEmpty() ? Paths.get(dataHome)

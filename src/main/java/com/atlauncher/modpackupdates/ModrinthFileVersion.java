@@ -27,6 +27,10 @@ public class ModrinthFileVersion {
     public final String fileName;
     public final String url;
     public final String sha1;
+    /** SHA-512 of the file, when known (files that aren't from Modrinth may only have this one). */
+    public String sha512;
+    /** Modrinth projects this version needs ("required" dependencies). */
+    public java.util.List<String> requiredProjects = new java.util.ArrayList<>();
 
     public ModrinthFileVersion(String versionId, String projectId, String versionNumber, String fileName, String url,
             String sha1) {
