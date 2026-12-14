@@ -21,5 +21,6 @@ This changelog only contains the changes that are unreleased. For changes for in
 
 ### Misc
 
+- MC OS: every merge to main publishes a release by itself (no tag needed)
 - Linux icon now uses the logo version made for dark panels (white "Launcher" text)
 - New splash screen and default pack picture

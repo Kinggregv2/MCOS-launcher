@@ -1,5 +1,6 @@
-# MC OS: builds the launcher and its Linux packages on every push; a version tag (like v3.4.43.1)
-# publishes them as a GitHub release, which MC OS installs and updates from (it takes the .rpm).
+# MC OS: builds the launcher and its Linux packages on every push. Every push to main (a merged PR)
+# publishes them as a GitHub release by itself (tag v<version>.<build number>); a version tag
+# (like v3.4.43.1) does the same with that version. MC OS installs and updates from these (it takes the .rpm).
 # Every package brings Prism Launcher along (unmodified), which the launcher's Play button uses:
 #   .rpm (Fedora, MC OS), .deb (Debian/Ubuntu)  Prism's official build inside
 #   .pkg.tar.zst (Arch)                         depends on Arch's own prismlauncher package
@@ -55,7 +56,14 @@ jobs:
 
       - id: version
         run: |
-          echo "version=$(grep -oE '^[0-9]+(\.[0-9]+)*' src/main/resources/version | head -1)" >> "$GITHUB_OUTPUT"
+          version=$(grep -oE '^[0-9]+(\.[0-9]+)*' src/main/resources/version | head -1)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version=${GITHUB_REF_NAME#v}
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            # every merge to main is released by itself; the build number keeps package versions going up
+            version=$version.$GITHUB_RUN_NUMBER
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           mkdir -p out
           cp "$(ls build/libs/*.jar | grep -v -- '-plain\|-sources' | head -1)" out/mcos-launcher.jar
 
@@ -110,8 +118,8 @@ jobs:
 
   flatpak:
     needs: build
-    # Prism is compiled here, so this one is slow: it runs for pull requests, releases and by hand
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    # Prism is compiled here, so this one is slow: it runs for pull requests, main, releases and by hand
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.10
@@ -132,7 +140,7 @@ jobs:
 
   release:
     needs: [build, packages, arch, flatpak]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -145,8 +153,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           ls -l out
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          tag=v${{ needs.build.outputs.version }}
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" out/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" out/* --title "MC OS Launcher ${GITHUB_REF_NAME#v}" --generate-notes
+            # on main this also makes the tag, at the commit that was built
+            gh release create "$tag" out/* --target "$GITHUB_SHA" --title "MC OS Launcher ${tag#v}" --generate-notes
           fi
