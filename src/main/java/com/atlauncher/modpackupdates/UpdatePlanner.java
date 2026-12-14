@@ -49,6 +49,8 @@ public class UpdatePlanner {
     private final Predicate<String> canInstall;
     /** MC OS: Multi Keybinds builds to keep in every instance, or null to leave them alone. */
     private KeybindBuilds keybinds;
+    /** MC OS: the builds.json of each MC OS mod repository ("MCOperatingSystem/NAME"), or null to leave them alone. */
+    private java.util.function.Function<String, KeybindBuilds> mcosBuilds;
     /** Quilted Fabric API stands in for Fabric API on Quilt. */
     private static final String FABRIC_API = "P7dR8mSH";
     private static final String QUILTED_FABRIC_API = "qvIfYCYJ";
@@ -86,6 +88,16 @@ public class UpdatePlanner {
         return this;
     }
 
+    /**
+     * MC OS mods (installed from github.com/MCOperatingSystem) come from their own releases, not Modrinth: each is
+     * swapped for the jar its builds.json lists for the new Minecraft version, and a version without a build for
+     * every one of them is skipped, so a mod is never left on a build for another version.
+     */
+    public UpdatePlanner withMcosMods(java.util.function.Function<String, KeybindBuilds> buildsForRepo) {
+        this.mcosBuilds = buildsForRepo;
+        return this;
+    }
+
     public UpdatePlan plan(InstanceSnapshot instance) throws IOException {
         return plan(instance, true);
     }
@@ -104,10 +116,19 @@ public class UpdatePlanner {
         // group the files by the Modrinth loaders their type uses
         Map<List<String>, List<ContentItem>> groups = new LinkedHashMap<>();
         List<ContentItem> keybindItems = new ArrayList<>();
+        Map<String, List<ContentItem>> mcosItems = new LinkedHashMap<>();
         for (ContentItem item : instance.items) {
             if (useKeybinds && "mods".equals(item.type) && KeybindBuilds.modOf(item.file) != null) {
                 // not on Modrinth: these come from their own releases
                 keybindItems.add(item);
+                continue;
+            }
+            if (item.mcosRepo != null && "mods".equals(item.type)) {
+                if (mcosBuilds == null) {
+                    plan.blockers.add(item.file + " (an MC OS mod; the launcher's update button leaves it alone)");
+                } else {
+                    mcosItems.computeIfAbsent(item.mcosRepo, k -> new ArrayList<>()).add(item);
+                }
                 continue;
             }
             List<String> loaders = loadersFor(item.type, instance.loaderType);
@@ -119,6 +140,13 @@ public class UpdatePlanner {
                 groups.computeIfAbsent(loaders, k -> new ArrayList<>()).add(item);
             }
         }
+
+        Map<String, KeybindBuilds> mcosBuildsByRepo = new LinkedHashMap<>();
+        for (String repo : mcosItems.keySet()) {
+            KeybindBuilds builds = mcosBuilds.apply(repo);
+            mcosBuildsByRepo.put(repo, builds == null ? new KeybindBuilds(new ArrayList<>()) : builds);
+        }
+        List<String> modLoaders = instance.loaderType == null ? null : loadersFor("mods", instance.loaderType);
 
         // moving to a newer Minecraft version needs the loader to be installable again for it
         boolean canChangeMinecraft = plan.blockers.isEmpty() && instance.vanilla
@@ -141,6 +169,11 @@ public class UpdatePlanner {
                     // every MC OS instance keeps Multi Keybinds: wait until it's built for that version
                     continue;
                 }
+                if (!mcosBuildsByRepo.isEmpty() && (modLoaders == null || mcosBuildsByRepo.values().stream()
+                        .anyMatch(b -> b.find(candidate, modLoaders) == null))) {
+                    // an MC OS mod has no build for that version yet
+                    continue;
+                }
 
                 Map<String, ModrinthFileVersion> found = lookup(groups, candidate);
                 if (found.size() == countItems(groups)) {
@@ -154,7 +187,7 @@ public class UpdatePlanner {
                             }
                         }
                     }
-                    finish(plan, instance, found, keybindItems);
+                    finish(plan, instance, found, keybindItems, mcosItems, mcosBuildsByRepo);
                     return plan;
                 }
             }
@@ -171,7 +204,7 @@ public class UpdatePlanner {
             }
         }
 
-        finish(plan, instance, found, keybindItems);
+        finish(plan, instance, found, keybindItems, mcosItems, mcosBuildsByRepo);
         return plan;
     }
 
@@ -184,8 +217,22 @@ public class UpdatePlanner {
      * Adds Multi Keybinds (new or updated) and the Modrinth mods that new files need.
      */
     private void finish(UpdatePlan plan, InstanceSnapshot instance, Map<String, ModrinthFileVersion> found,
-            List<ContentItem> keybindItems) throws IOException {
+            List<ContentItem> keybindItems, Map<String, List<ContentItem>> mcosItems,
+            Map<String, KeybindBuilds> mcosBuildsByRepo) throws IOException {
         List<String> modLoaders = instance.loaderType == null ? null : loadersFor("mods", instance.loaderType);
+        Set<String> mcosRequired = new java.util.LinkedHashSet<>();
+        if (modLoaders != null) {
+            for (Map.Entry<String, List<ContentItem>> entry : mcosItems.entrySet()) {
+                KeybindBuilds.Build build = mcosBuildsByRepo.get(entry.getKey()).find(plan.targetMinecraftVersion,
+                        modLoaders);
+                if (build == null) {
+                    plan.blockers.add(entry.getKey() + " has no build for Minecraft " + plan.targetMinecraftVersion
+                            + " yet");
+                } else if (swapMcosFiles(plan, entry.getKey(), entry.getValue(), build)) {
+                    mcosRequired.addAll(build.modrinthRequires);
+                }
+            }
+        }
         if (modLoaders == null || keybinds == null) {
             // (only the Minecraft updater adds mods; the launcher's own update button just swaps files)
             return;
@@ -196,7 +243,7 @@ public class UpdatePlanner {
         for (ModrinthFileVersion version : found.values()) {
             present.add(version.projectId);
         }
-        Set<String> required = new java.util.LinkedHashSet<>();
+        Set<String> required = new java.util.LinkedHashSet<>(mcosRequired);
         for (UpdatePlan.FileUpdate update : plan.updates) {
             required.addAll(update.version.requiredProjects);
         }
@@ -251,6 +298,54 @@ public class UpdatePlanner {
             plan.additions.add(version);
             todo.addAll(version.requiredProjects);
         }
+    }
+
+    /**
+     * Puts the build's jars in place of the mod's installed ones: each old jar is paired with the new jar of the
+     * same name (NAME of NAME-VERSION+MINECRAFT-LOADER.jar), the rest in order; new jars left over are added.
+     *
+     * @return if anything changes
+     */
+    private static boolean swapMcosFiles(UpdatePlan plan, String repo, List<ContentItem> items,
+            KeybindBuilds.Build build) {
+        List<ContentItem> oldItems = new ArrayList<>(items);
+        List<ModrinthFileVersion> newFiles = new ArrayList<>();
+        for (ModrinthFileVersion file : build.files) {
+            file.mcosRepo = repo;
+            ContentItem same = null;
+            for (ContentItem item : oldItems) {
+                if (item.file.equals(file.fileName)) {
+                    same = item;
+                }
+            }
+            if (same != null) {
+                oldItems.remove(same); // already the right jar
+            } else {
+                newFiles.add(file);
+            }
+        }
+        boolean changed = false;
+        for (ModrinthFileVersion file : new ArrayList<>(newFiles)) {
+            String base = KeybindBuilds.jarBaseName(file.fileName);
+            for (ContentItem item : oldItems) {
+                if (base != null && base.equals(KeybindBuilds.jarBaseName(item.file))) {
+                    plan.updates.add(new UpdatePlan.FileUpdate(item, file));
+                    oldItems.remove(item);
+                    newFiles.remove(file);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        for (ModrinthFileVersion file : newFiles) {
+            if (!oldItems.isEmpty()) {
+                plan.updates.add(new UpdatePlan.FileUpdate(oldItems.remove(0), file));
+            } else {
+                plan.additions.add(file);
+            }
+            changed = true;
+        }
+        return changed;
     }
 
     private List<String> newerReleases(String current) throws IOException {

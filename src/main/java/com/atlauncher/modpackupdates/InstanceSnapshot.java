@@ -124,8 +124,10 @@ public class InstanceSnapshot {
                 }
                 boolean disabled = mod.has("disabled") && mod.get("disabled").getAsBoolean();
                 Path path = filePath(dir, type, file, string(mod, "path"), disabled);
-                items.add(new ContentItem(type, file, disabled, path,
-                        path != null && Files.isRegularFile(path) ? sha1(path) : null));
+                ContentItem item = new ContentItem(type, file, disabled, path,
+                        path != null && Files.isRegularFile(path) ? sha1(path) : null);
+                item.mcosRepo = string(mod, "mcosRepo");
+                items.add(item);
             }
         }
 

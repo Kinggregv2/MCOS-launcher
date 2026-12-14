@@ -181,7 +181,7 @@ public class UpdatePlannerTest {
         assertTrue(added.contains("keybind-profiles-1.2.0+1.21.12-fabric.jar"));
         // Fabric API comes with it
         assertTrue(added.contains("P7dR8mSH-1.21.12.jar"));
-        assertEquals("https://github.com/Kinggregv2/multi-keybinds/releases/download/v1.2.0/"
+        assertEquals("https://github.com/MCOperatingSystem/multi-keybinds/releases/download/v1.2.0/"
                 + "multi-keybinds-1.2.0+1.21.12-fabric.jar", plan.additions.get(0).url);
     }
 
@@ -222,5 +222,77 @@ public class UpdatePlannerTest {
         assertTrue(MinecraftUpdater.supportsQuickPlay("26.3"));
         assertFalse(MinecraftUpdater.supportsQuickPlay("1.19.4"));
         assertFalse(MinecraftUpdater.supportsQuickPlay("1.8.9"));
+    }
+
+    /** An MC OS mod (FlashClips-like) built for the given versions. */
+    private static KeybindBuilds clipsBuilds(String... versions) {
+        StringBuilder builds = new StringBuilder();
+        for (String v : versions) {
+            if (builds.length() > 0) {
+                builds.append(',');
+            }
+            builds.append("{\"minecraft\":\"").append(v).append("\",\"loader\":\"fabric\",\"files\":[")
+                    .append("{\"name\":\"clips-1.2.0+").append(v).append("-fabric.jar\",\"sha512\":\"cc\"}]}");
+        }
+        return KeybindBuilds.parse(JsonParser.parseString("{\"mod_version\":\"1.2.0\",\"builds\":[" + builds
+                + "]}").getAsJsonObject(), "https://github.com/MCOperatingSystem/FlashClips");
+    }
+
+    private static InstanceSnapshot packWithClips() {
+        InstanceSnapshot pack = fabricPack("sodium");
+        ContentItem clips = new ContentItem("mods", "clips-1.1.0+1.21.11-fabric.jar", false,
+                Paths.get("clips.jar"), "clipshash");
+        clips.mcosRepo = "MCOperatingSystem/FlashClips";
+        pack.items.add(clips);
+        return pack;
+    }
+
+    @Test
+    public void mcosModsGetTheBuildOfTheNewVersion() throws Exception {
+        FakeSource source = new FakeSource();
+        source.availability.put("sodium", Arrays.asList("1.21.11", "1.21.12", "26.1"));
+
+        UpdatePlan plan = new UpdatePlanner(source)
+                .withMcosMods(repo -> clipsBuilds("1.21.11", "1.21.12")).plan(packWithClips());
+
+        // no Clips build for 26.1 yet, so the pack waits on 1.21.12 with the 1.21.12 jar
+        assertEquals("1.21.12", plan.targetMinecraftVersion);
+        UpdatePlan.FileUpdate clips = plan.updates.stream()
+                .filter(u -> u.item.file.startsWith("clips-")).findFirst().get();
+        assertEquals("clips-1.2.0+1.21.12-fabric.jar", clips.version.fileName);
+        assertEquals("https://github.com/MCOperatingSystem/FlashClips/releases/download/v1.2.0/"
+                + "clips-1.2.0+1.21.12-fabric.jar", clips.version.url);
+        assertEquals("MCOperatingSystem/FlashClips", clips.version.mcosRepo);
+    }
+
+    @Test
+    public void mcosModWithoutNewerBuildsKeepsTheVersion() throws Exception {
+        FakeSource source = new FakeSource();
+        source.availability.put("sodium", Arrays.asList("1.21.11", "1.21.12", "26.1"));
+
+        UpdatePlan plan = new UpdatePlanner(source).withMcosMods(repo -> clipsBuilds("1.21.11"))
+                .plan(packWithClips());
+
+        assertEquals("1.21.11", plan.targetMinecraftVersion);
+        // the newer Clips release for the same Minecraft version still goes in
+        assertTrue(plan.updates.stream().anyMatch(u -> u.version.fileName.equals("clips-1.2.0+1.21.11-fabric.jar")));
+    }
+
+    @Test
+    public void mcosModsBlockNewVersionsWithoutTheirBuilds() throws Exception {
+        FakeSource source = new FakeSource();
+        source.availability.put("sodium", Arrays.asList("1.21.11", "1.21.12", "26.1"));
+
+        // the launcher's own update button doesn't know MC OS builds: it must not move the pack
+        UpdatePlan plan = new UpdatePlanner(source).plan(packWithClips());
+        assertEquals("1.21.11", plan.targetMinecraftVersion);
+    }
+
+    @Test
+    public void jarBaseNames() {
+        assertEquals("clips", KeybindBuilds.jarBaseName("clips-1.2.0+26.3-fabric.jar"));
+        assertEquals("hires-screenshots", KeybindBuilds.jarBaseName("hires-screenshots-1.0.0.jar"));
+        assertEquals("multi-keybinds", KeybindBuilds.jarBaseName("multi-keybinds-1.2.0+1.21.11-fabric.jar"));
+        assertEquals(null, KeybindBuilds.jarBaseName("builds.json"));
     }
 }

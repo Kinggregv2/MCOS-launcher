@@ -31,6 +31,8 @@ public class ModrinthFileVersion {
     public String sha512;
     /** Modrinth projects this version needs ("required" dependencies). */
     public java.util.List<String> requiredProjects = new java.util.ArrayList<>();
+    /** MC OS: the github.com/MCOperatingSystem repository of a file from an MC OS mod's release, else null. */
+    public String mcosRepo;
 
     public ModrinthFileVersion(String versionId, String projectId, String versionNumber, String fileName, String url,
             String sha1) {
