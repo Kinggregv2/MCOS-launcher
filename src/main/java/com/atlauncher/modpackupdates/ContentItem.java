@@ -31,6 +31,8 @@ public class ContentItem {
     public final Path path;
     /** SHA-1 of the file, or null if it's missing. */
     public final String sha1;
+    /** MC OS: the github.com/MCOperatingSystem repository the mod was installed from, or null. */
+    public String mcosRepo;
 
     public ContentItem(String type, String file, boolean disabled, Path path, String sha1) {
         this.type = type;

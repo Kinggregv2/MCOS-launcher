@@ -294,7 +294,13 @@ public class McosModsApi {
     }
 
     public static boolean isInstalled(ModManagement instanceOrServer, McosMod mod) {
-        return instanceOrServer.getMods().stream().anyMatch(m -> mod.repo.equalsIgnoreCase(m.mcosRepo));
+        // also when one of its jars is there without the MC OS details (Multi Keybinds, put in by the updater)
+        java.util.Set<String> jars = new java.util.HashSet<>();
+        for (McosMod.Build build : mod.builds) {
+            build.files.forEach(f -> jars.add(f.name));
+        }
+        return instanceOrServer.getMods().stream()
+                .anyMatch(m -> mod.repo.equalsIgnoreCase(m.mcosRepo) || jars.contains(m.file));
     }
 
     public static boolean hasUpdate(ModManagement instanceOrServer, McosMod mod) {

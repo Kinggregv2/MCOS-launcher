@@ -32,7 +32,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 /**
- * MC OS: every instance gets Multi Keybinds and Keybind Profiles (github.com/Kinggregv2/multi-keybinds), the build
+ * The builds.json of a mod released on github.com/MCOperatingSystem: which jar is for which Minecraft version and
+ * loader. Used for every MC OS mod an instance has, so the updater swaps each for the build of the new version.
+ *
+ * MC OS: every instance gets Multi Keybinds and Keybind Profiles (github.com/MCOperatingSystem/multi-keybinds), the build
  * made for its Minecraft version and loader. The newest release lists its builds in builds.json:
  *
  * <pre>
@@ -42,8 +45,7 @@ import com.google.gson.JsonParser;
  * </pre>
  */
 public class KeybindBuilds {
-    static final String REPO = "https://github.com/Kinggregv2/multi-keybinds";
-    static final String MANIFEST = REPO + "/releases/latest/download/builds.json";
+    static final String REPO = "https://github.com/MCOperatingSystem/multi-keybinds";
 
     public static final class Build {
         public final String minecraft;
@@ -67,8 +69,16 @@ public class KeybindBuilds {
      * @return the builds of the newest release, or none if there's no builds.json yet (or no internet)
      */
     public static KeybindBuilds download(String userAgent) {
+        return download(REPO, userAgent);
+    }
+
+    /**
+     * @param repoUrl the mod's repository, like https://github.com/MCOperatingSystem/FlashClips
+     * @return the builds of its newest release, or none if there's no builds.json (or no internet)
+     */
+    public static KeybindBuilds download(String repoUrl, String userAgent) {
         try {
-            HttpURLConnection connection = AllowedConnections.open(MANIFEST, c -> {
+            HttpURLConnection connection = AllowedConnections.open(repoUrl + "/releases/latest/download/builds.json", c -> {
                 c.setRequestProperty("User-Agent", userAgent);
                 c.setConnectTimeout(20000);
                 c.setReadTimeout(30000);
@@ -78,7 +88,7 @@ public class KeybindBuilds {
             }
             try (InputStream in = connection.getInputStream();
                     Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-                return parse(JsonParser.parseReader(reader).getAsJsonObject());
+                return parse(JsonParser.parseReader(reader).getAsJsonObject(), repoUrl);
             }
         } catch (IOException | RuntimeException e) {
             return new KeybindBuilds(new ArrayList<Build>());
@@ -86,6 +96,10 @@ public class KeybindBuilds {
     }
 
     static KeybindBuilds parse(JsonObject manifest) {
+        return parse(manifest, REPO);
+    }
+
+    static KeybindBuilds parse(JsonObject manifest, String repoUrl) {
         String modVersion = manifest.get("mod_version").getAsString();
         List<Build> builds = new ArrayList<>();
         for (JsonElement element : manifest.getAsJsonArray("builds")) {
@@ -96,7 +110,7 @@ public class KeybindBuilds {
                 JsonObject file = fileElement.getAsJsonObject();
                 String name = file.get("name").getAsString();
                 String url = file.has("url") ? file.get("url").getAsString()
-                        : REPO + "/releases/download/v" + modVersion + "/" + name;
+                        : repoUrl + "/releases/download/v" + modVersion + "/" + name;
                 ModrinthFileVersion version = new ModrinthFileVersion(null, null, modVersion, name, url,
                         file.has("sha1") ? file.get("sha1").getAsString() : null);
                 version.sha512 = file.has("sha512") ? file.get("sha512").getAsString() : null;
@@ -146,5 +160,19 @@ public class KeybindBuilds {
             return "keybind-profiles";
         }
         return null;
+    }
+
+    /**
+     * @return the mod part of a release jar's name (NAME of NAME-VERSION+MINECRAFT-LOADER.jar), or the whole name
+     *         without ".jar" when it isn't named that way; null for files that aren't jars
+     */
+    public static String jarBaseName(String fileName) {
+        String name = fileName.toLowerCase(Locale.ENGLISH);
+        if (!name.endsWith(".jar")) {
+            return null;
+        }
+        name = name.substring(0, name.length() - 4);
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("^(.+?)-[0-9][^-+]*(\\+.*)?$").matcher(name);
+        return matcher.matches() ? matcher.group(1) : name;
     }
 }

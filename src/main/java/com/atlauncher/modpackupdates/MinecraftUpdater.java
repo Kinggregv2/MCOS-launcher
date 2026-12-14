@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -95,6 +96,9 @@ public final class MinecraftUpdater {
         String versionNumber;
         String projectId;
         boolean disabled;
+        /** MC OS mods: the repository and release tag, so the launcher still knows where the mod is from. */
+        String mcosRepo;
+        String mcosVersion;
     }
 
     static final class Pending {
@@ -213,7 +217,10 @@ public final class MinecraftUpdater {
             return;
         }
 
-        UpdatePlanner planner = new UpdatePlanner(source, v -> true).withKeybinds(keybinds);
+        Map<String, KeybindBuilds> mcosBuilds = new HashMap<>();
+        UpdatePlanner planner = new UpdatePlanner(source, v -> true).withKeybinds(keybinds)
+                .withMcosMods(repo -> mcosBuilds.computeIfAbsent(repo,
+                        r -> KeybindBuilds.download("https://github.com/" + r, USER_AGENT)));
         UpdatePlan plan = planner.plan(instance);
         for (String blocker : plan.blockers) {
             out.accept("  note: " + blocker);
@@ -327,6 +334,10 @@ public final class MinecraftUpdater {
         change.versionNumber = version.versionNumber;
         change.projectId = version.projectId;
         change.disabled = disabled;
+        if (version.mcosRepo != null) {
+            change.mcosRepo = version.mcosRepo;
+            change.mcosVersion = "v" + version.versionNumber;
+        }
         return change;
     }
 
@@ -655,6 +666,10 @@ public final class MinecraftUpdater {
                         && change.type.equals(mod.get("type").getAsString())) {
                     mod.addProperty("file", change.newFile);
                     mod.addProperty("version", change.versionNumber);
+                    if (change.mcosRepo != null) {
+                        mod.addProperty("mcosRepo", change.mcosRepo);
+                        mod.addProperty("mcosVersion", change.mcosVersion);
+                    }
                     // the saved Modrinth details are of the old version
                     mod.remove("modrinthVersion");
                     return;
@@ -674,6 +689,10 @@ public final class MinecraftUpdater {
         mod.addProperty("userAdded", true);
         mod.addProperty("wasSelected", true);
         mod.addProperty("skipped", false);
+        if (change.mcosRepo != null) {
+            mod.addProperty("mcosRepo", change.mcosRepo);
+            mod.addProperty("mcosVersion", change.mcosVersion);
+        }
         mods.add(mod);
     }
 
